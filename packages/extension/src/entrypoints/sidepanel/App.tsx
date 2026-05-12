@@ -182,7 +182,7 @@ export default function App() {
 					{showEmptyState && <EmptyState />}
 
 					{history.map((event, index) => (
-						<EventCard key={index} event={event} />
+						<EventCard key={index} event={event} currentTask={currentTask} />
 					))}
 
 					{/* Activity indicator at bottom */}

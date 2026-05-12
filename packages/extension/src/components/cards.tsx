@@ -8,6 +8,7 @@ import type {
 } from '@page-agent/core'
 import {
 	CheckCircle,
+	Download,
 	Eye,
 	Globe,
 	Keyboard,
@@ -18,20 +19,40 @@ import {
 	XCircle,
 	Zap,
 } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 
+import { ResultMarkdown } from '@/lib/md-renderer'
+import type { ExportFormat } from '@/lib/result-export'
+import { EXPORT_FORMATS, exportResult } from '@/lib/result-export'
 import { cn } from '@/lib/utils'
+
+import { DropdownItem, DropdownMenu } from './ui/dropdown-menu'
 
 // Result card for done action
 function ResultCard({
 	success,
 	text,
 	children,
+	task,
 }: {
 	success: boolean
 	text: string
 	children?: React.ReactNode
+	task?: string
 }) {
+	const [exporting, setExporting] = useState<string | null>(null)
+
+	const handleExport = async (format: ExportFormat) => {
+		setExporting(format)
+		try {
+			await exportResult(format, { text, task })
+		} catch (err) {
+			console.error(`[ResultCard] Export failed:`, err)
+		} finally {
+			setExporting(null)
+		}
+	}
+
 	return (
 		<div
 			className={cn(
@@ -39,22 +60,46 @@ function ResultCard({
 				success ? 'border-green-500/30 bg-green-500/10' : 'border-destructive/30 bg-destructive/10'
 			)}
 		>
-			<div className="flex items-center gap-2 mb-2">
-				{success ? (
-					<CheckCircle className="size-3.5 text-green-500" />
-				) : (
-					<XCircle className="size-3.5 text-destructive" />
-				)}
-				<span
-					className={cn(
-						'text-xs font-medium',
-						success ? 'text-green-600 dark:text-green-400' : 'text-destructive'
+			<div className="flex items-center justify-between gap-2 mb-2">
+				<div className="flex items-center gap-2 min-w-0">
+					{success ? (
+						<CheckCircle className="size-3.5 text-green-500 shrink-0" />
+					) : (
+						<XCircle className="size-3.5 text-destructive shrink-0" />
 					)}
+					<span
+						className={cn(
+							'text-xs font-medium truncate',
+							success ? 'text-green-600 dark:text-green-400' : 'text-destructive'
+						)}
+					>
+						Result: {success ? 'Success' : 'Failed'}
+					</span>
+				</div>
+
+				{/* Export dropdown */}
+				<DropdownMenu
+					trigger={
+						<span className="inline-flex items-center gap-1 text-[9px] text-muted-foreground hover:text-foreground transition-colors border px-1.5 rounded cursor-pointer backdrop-blur-xs shrink-0">
+							<Download className="size-3" />
+							{exporting ? '导出中...' : '导出'}
+						</span>
+					}
+					align="right"
 				>
-					Result: {success ? 'Success' : 'Failed'}
-				</span>
+					{EXPORT_FORMATS.map(({ format, label, icon }) => (
+						<DropdownItem
+							key={format}
+							onClick={() => handleExport(format)}
+							disabled={!!exporting}
+							icon={<span className="text-xs">{icon}</span>}
+						>
+							{label}
+						</DropdownItem>
+					))}
+				</DropdownMenu>
 			</div>
-			<p className="text-[12px] text-foreground pl-5 whitespace-pre-wrap">{text}</p>
+			<ResultMarkdown text={text} task={task} />
 			{children}
 		</div>
 	)
@@ -306,17 +351,22 @@ function ErrorCard({ event }: { event: AgentErrorEvent }) {
 }
 
 // History event card component
-export function EventCard({ event }: { event: HistoricalEvent }) {
-	// Done action - show as result card
+export function EventCard({
+	event,
+	currentTask,
+}: {
+	event: HistoricalEvent
+	currentTask?: string
+}) {
+	// Done action - show as result card with optional data table (markdown rendered inline)
 	if (event.type === 'step' && event.action?.name === 'done') {
 		const input = event.action.input as { text?: string; success?: boolean }
+		const resultText = input?.text || event.action.output || ''
+
 		return (
 			<>
 				<StepCard event={event as AgentStepEvent} />
-				<ResultCard
-					success={input?.success ?? true}
-					text={input?.text || event.action.output || ''}
-				/>
+				<ResultCard success={input?.success ?? true} text={resultText} task={currentTask} />
 			</>
 		)
 	}
