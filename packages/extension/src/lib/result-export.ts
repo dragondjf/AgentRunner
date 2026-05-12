@@ -88,12 +88,62 @@ export function exportMarkdown({ text }: ExportOptions): void {
 function markdownToHtml(md: string): string {
 	let html = md.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
+	// ── Table parsing (MUST be before other transforms) ──
+	html = html.replace(
+		/^(\|.+\|)\n(\|[-:| ]+\|)\n((?:\|.+\|\n?)*)/gm,
+		function (_match: string, headerLine: string, _sepLine: string, bodyLines: string) {
+			function parseCells(ln: string): string[] {
+				return ln
+					.split('|')
+					.filter(function (_c, i, arr) {
+						return i > 0 && i < arr.length - 1
+					})
+					.map(function (c: string) {
+						return c.trim()
+					})
+			}
+			const headers = parseCells(headerLine)
+			const rows = bodyLines.trim().split('\n').map(parseCells)
+			const th = headers
+				.map(function (h) {
+					return '<th>' + h + '</th>'
+				})
+				.join('')
+			const trs = rows
+				.map(function (row: string[], ri: number) {
+					const tag = 'td'
+					const cls = ri % 2 === 1 ? ' class="striped"' : ''
+					return (
+						'<tr' +
+						cls +
+						'>' +
+						row
+							.map(function (c: string) {
+								return '<' + tag + cls + '>' + c + '</' + tag + '>'
+							})
+							.join('') +
+						'</tr>'
+					)
+				})
+				.join('')
+			return (
+				'<div class="table-wrap"><table><thead><tr>' +
+				th +
+				'</tr></thead><tbody>' +
+				trs +
+				'</tbody></table></div>'
+			)
+		}
+	)
+
 	html = html.replace(/```(\w*)\n([\s\S]*?)```/g, function (_match, lang, code) {
 		return '<pre><code class="language-' + lang + '">' + code.trim() + '</code></pre>'
 	})
 
 	html = html.replace(/`([^`]+)`/g, '<code>$1</code>')
 
+	// Headings: order matters — longer match first (h4 before h3 before h2 before h1)
+	html = html.replace(/^#### (.+)$/gm, '<h4>$1</h4>')
 	html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>')
 	html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>')
 	html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>')
@@ -105,6 +155,10 @@ function markdownToHtml(md: string): string {
 	html = html.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>')
 
 	html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+	html = html.replace(
+		/!\[([^\]]*)\]\(([^)]+)\)/g,
+		'<img src="$2" alt="$1" style="max-width:100%;border-radius:10px;margin:12px 0;box-shadow:0 4px 16px rgba(0,0,0,0.08);">'
+	)
 
 	html = html.replace(/^[-*] (.+)$/gm, '<li>$1</li>')
 	html = html.replace(/(<li>.*<\/li>\n?)+/g, function (m) {
@@ -138,28 +192,72 @@ const HTML_TEMPLATE = function (title: string, bodyContent: string) {
 		'<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<title>' +
 		title +
 		'</title>\n<style>\n' +
+		'/* ── Reset & Base ── */\n' +
 		'* { margin: 0; padding: 0; box-sizing: border-box; }\n' +
-		'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; line-height: 1.7; color: #1a1a1a; max-width: 800px; margin: 40px auto; padding: 0 20px; }\n' +
-		'h1 { font-size: 1.6em; margin: 24px 0 12px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px; }\n' +
-		'h2 { font-size: 1.3em; margin: 20px 0 10px; color: #374151; }\n' +
-		'h3 { font-size: 1.1em; margin: 16px 0 8px; color: #4b5563; }\n' +
-		'p { margin: 8px 0; }\n' +
-		'pre { background: #f3f4f6; border-radius: 6px; padding: 12px 16px; overflow-x: auto; font-size: 0.85em; margin: 12px 0; border: 1px solid #e5e7eb; }\n' +
-		'code { background: #f3f4f6; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; font-family: monospace; }\n' +
-		'pre code { background: none; padding: 0; }\n' +
-		'blockquote { border-left: 3px solid #d1d5db; padding-left: 16px; margin: 12px 0; color: #6b7280; }\n' +
-		'table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.9em; }\n' +
-		'th, td { border: 1px solid #d1d5db; padding: 8px 12px; text-align: left; }\n' +
-		'th { background: #f9fafb; font-weight: 600; }\n' +
-		'ul, ol { padding-left: 24px; margin: 8px 0; }\n' +
-		'li { margin: 4px 0; }\n' +
-		'hr { border: none; border-top: 1px solid #e5e7eb; margin: 20px 0; }\n' +
-		'a { color: #2563eb; text-decoration: none; }\n' +
-		'a:hover { text-decoration: underline; }\n' +
-		'@media print { body { margin: 0; padding: 20px; } }\n' +
+		':root { --primary: #6366f1; --primary-light: #818cf8; --bg: #f0f2f5; --card-bg: #ffffff; --text: #1e293b; --text-muted: #64748b; --border: #e2e8f0; --accent-blue: #3b82f6; --accent-green: #10b981; --accent-orange: #f59e0b; --accent-red: #ef4444; --accent-purple: #8b5cf6; }\n' +
+		'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans SC", sans-serif; line-height: 1.7; color: var(--text); background: var(--bg); max-width: 900px; margin: 0 auto; padding: 24px 20px 40px; }\n' +
+		'/* ── Header Bar ── */\n' +
+		'.report-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 16px; padding: 32px 36px; margin-bottom: 28px; box-shadow: 0 8px 32px rgba(102,126,234,0.35); color: #fff; position: relative; overflow: hidden; }\n' +
+		'.report-header::before { content: ""; position: absolute; top: -50%; right: -10%; width: 200px; height: 200px; background: rgba(255,255,255,0.08); border-radius: 50%; }\n' +
+		'.report-header::after { content: ""; position: absolute; bottom: -30%; left: 15%; width: 150px; height: 150px; background: rgba(255,255,255,0.05); border-radius: 50%; }\n' +
+		'.report-header h1 { font-size: 1.6em; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.02em; position: relative; z-index: 1; }\n' +
+		'.report-header .meta { display: flex; gap: 20px; flex-wrap: wrap; font-size: 0.85em; opacity: 0.9; position: relative; z-index: 1; }\n' +
+		'.report-header .meta span { background: rgba(255,255,255,0.18); padding: 3px 12px; border-radius: 20px; backdrop-filter: blur(4px); }\n' +
+		'/* ── Section Cards (h2/h3 wrappers) ── */\n' +
+		'h2 { font-size: 1.28em; margin: 32px 0 16px !important; padding: 14px 20px; background: linear-gradient(90deg, #f0fdf4, transparent); border-left: 4px solid #22c55e; border-radius: 0 10px 10px 0; color: #166534; font-weight: 700; box-shadow: 0 2px 8px rgba(34,197,94,0.1); }\n' +
+		'h2:nth-of-type(2n) { background: linear-gradient(90deg, #eff6ff, transparent); border-left-color: #3b82f6; color: #1d4ed8; }\n' +
+		'h2:nth-of-type(3n) { background: linear-gradient(90deg, #fefce8, transparent); border-left-color: #eab308; color: #854d0e; }\n' +
+		'h3 { font-size: 1.08em; margin: 20px 0 10px !important; padding: 10px 16px; background: #f8fafc; border-radius: 8px; color: #334155; font-weight: 600; border: 1px solid var(--border); }\n' +
+		'h4 { font-size: 1.02em; margin: 18px 0 10px !important; padding: 8px 16px 8px 20px; color: #475569; font-weight: 600; position: relative; }\n' +
+		'h4::before { content: ""; position: absolute; left: 4px; top: 50%; transform: translateY(-50%); width: 6px; height: 6px; border-radius: 50%; background: var(--accent-purple); box-shadow: 0 0 6px rgba(139,92,246,0.5); }\n' +
+		'h5 { font-size: 0.96em; margin: 14px 0 8px !important; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }\n' +
+		'h6 { font-size: 0.9em; margin: 12px 0 6px !important; color: #94a3b8; font-weight: 500; font-style: italic; }\n' +
+		'h1:first-child { display: none; } /* hide raw h1, use header bar instead */\n' +
+		'/* ── Paragraphs & Text ── */\n' +
+		'p { margin: 10px 0; color: var(--text); font-size: 0.95em; }\n' +
+		'strong { color: #0f172a; font-weight: 700; }\n' +
+		'em { color: #7c3aed; font-style: normal; background: linear-gradient(90deg, rgba(124,58,237,0.08), transparent); padding: 0 4px; border-radius: 3px; }\n' +
+		'/* ── Code Blocks ── */\n' +
+		'pre { background: #1e293b; border-radius: 10px; padding: 18px 20px; overflow-x: auto; font-size: 0.87em; margin: 14px 0; border: 1px solid #334155; box-shadow: 0 4px 12px rgba(0,0,0,0.1); position: relative; }\n' +
+		'pre::before { content: "CODE"; position: absolute; top: 0; right: 0; background: #475569; color: #94a3b8; font-size: 0.65em; padding: 2px 10px; border-radius: 0 9px 0 8px; letter-spacing: 0.05em; }\n' +
+		'code { background: #f1f5f9; padding: 2px 7px; border-radius: 5px; font-size: 0.88em; font-family: "JetBrains Mono", "Fira Code", Consolas, monospace; color: #db2777; border: 1px solid #e2e8f0; }\n' +
+		'pre code { background: none; padding: 0; border: none; color: #e2e8f0; font-size: 1em; }\n' +
+		'/* ── Tables ── */\n' +
+		'.table-wrap { overflow-x: auto; margin: 16px 0; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); border: 1px solid var(--border); background: var(--card-bg); }\n' +
+		'table { border-collapse: collapse; width: 100%; font-size: 0.9em; }\n' +
+		'th { background: linear-gradient(180deg, #6366f1, #4f46e5); color: #fff; padding: 13px 16px; text-align: left; font-weight: 600; white-space: nowrap; letter-spacing: 0.01em; }\n' +
+		'th:first-child { border-radius: 11px 0 0 0; }\n' +
+		'th:last-child { border-radius: 0 11px 0 0; }\n' +
+		'td { padding: 11px 16px; border-bottom: 1px solid #f1f5f9; transition: background 0.15s; }\n' +
+		'tr.striped td, td.striped { background: #fafbff; }\n' +
+		'tbody tr:hover td { background: #eef2ff; }\n' +
+		'tbody tr:last-child td:first-child { border-radius: 0 0 0 11px; }\n' +
+		'tbody tr:last-child td:last-child { border-radius: 0 0 11px 0; }\n' +
+		'/* ── Lists ── */\n' +
+		'ul, ol { padding-left: 22px; margin: 10px 0; }\n' +
+		'li { margin: 6px 0; padding-left: 6px; font-size: 0.93em; }\n' +
+		'li::marker { color: var(--primary); font-weight: bold; }\n' +
+		'/* ── Blockquote ── */\n' +
+		'blockquote { border-left: 4px solid var(--primary-light); padding: 14px 20px; margin: 14px 0; background: linear-gradient(90deg, #eef2ff, transparent); border-radius: 0 10px 10px 0; color: var(--text-muted); font-style: italic; }\n' +
+		'/* ── Horizontal Rule ── */\n' +
+		'hr { border: none; height: 1px; background: linear-gradient(90deg, transparent, var(--border), transparent); margin: 28px 0; }\n' +
+		'/* ── Links ── */\n' +
+		'a { color: var(--accent-blue); text-decoration: none; border-bottom: 1px solid rgba(59,130,246,0.35); transition: all 0.15s; padding-bottom: 1px; }\n' +
+		'a:hover { color: #2563eb; border-bottom-color: #2563eb; }\n' +
+		'/* ── Footer ── */\n' +
+		'.report-footer { text-align: center; margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 0.82em; }\n' +
+		'/* ── Print ── */\n' +
+		'@media print { body { margin: 0; padding: 20px; background: #fff; } .report-header { box-shadow: none; border: 2px solid #ddd; } .table-wrap { box-shadow: none; break-inside: avoid; } pre { break-inside: avoid; } }\n' +
 		'</style>\n</head>\n<body>\n' +
+		'<div class="report-header"><h1>' +
+		title +
+		'</h1><div class="meta"><span>Page Agent Report</span><span>' +
+		new Date().toLocaleString('zh-CN') +
+		'</span></div></div>\n' +
 		bodyContent +
-		'\n</body>\n</html>'
+		'\n<div class="report-footer">Generated by Page Agent &mdash; ' +
+		new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' }) +
+		'</div>\n</body>\n</html>'
 	)
 }
 
@@ -182,57 +280,85 @@ export async function exportPdf({ text, task }: ExportOptions): Promise<void> {
 	const bodyContent = markdownToHtml(text)
 	const fullHtml = HTML_TEMPLATE(title, bodyContent)
 
-	// Create hidden iframe to render HTML (use srcdoc to avoid deprecated document.write)
+	// Use Blob URL for reliable rendering — avoids srcdoc timing issues in extensions
+	const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' })
+	const blobUrl = URL.createObjectURL(blob)
+
+	// Create hidden iframe to render HTML
 	const iframe = document.createElement('iframe')
 	iframe.style.position = 'fixed'
 	iframe.style.left = '-9999px'
 	iframe.style.top = '-9999px'
 	iframe.style.width = '800px'
+	iframe.style.height = 'auto'
 	iframe.style.visibility = 'hidden'
-	iframe.srcdoc = fullHtml
+	iframe.style.border = 'none'
 	document.body.appendChild(iframe)
 
-	const iframeDoc = iframe.contentDocument || iframe.contentWindow!.document
+	try {
+		// Wait for iframe to fully load its content
+		await new Promise<void>(function (resolve, reject) {
+			iframe.onload = function () {
+				resolve()
+			}
+			iframe.onerror = function () {
+				reject(new Error('Failed to load iframe'))
+			}
+			// Safety timeout
+			setTimeout(function () {
+				resolve()
+			}, 2000)
+			iframe.src = blobUrl
+		})
 
-	// Wait for rendering then capture
-	await new Promise(function (resolve) {
-		setTimeout(resolve, 300)
-	})
+		// Extra render delay for complex CSS (gradients, shadows)
+		await new Promise(function (resolve) {
+			setTimeout(resolve, 400)
+		})
 
-	const canvas = await html2canvas(iframeDoc.body, {
-		scale: 2,
-		useCORS: true,
-		logging: false,
-		windowWidth: 794,
-		backgroundColor: '#ffffff',
-	})
+		const iframeDoc = iframe.contentDocument
+		const iframeWin = iframe.contentWindow
+		if (!iframeDoc || !iframeWin) {
+			throw new Error('Iframe content not available')
+		}
 
-	// Remove iframe
-	document.body.removeChild(iframe)
+		const canvas = await html2canvas(iframeDoc.body, {
+			scale: 2,
+			useCORS: true,
+			logging: false,
+			windowWidth: 794,
+			backgroundColor: '#ffffff',
+		})
 
-	// Generate PDF from canvas
-	const imgData = canvas.toDataURL('image/png')
-	const pdf = new jsPDF({
-		orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
-		unit: 'mm',
-		format: 'a4',
-	})
+		// Generate PDF from canvas
+		const imgData = canvas.toDataURL('image/png')
+		const pdf = new jsPDF({
+			orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
+			unit: 'mm',
+			format: 'a4',
+		})
 
-	const pdfWidth = pdf.internal.pageSize.getWidth()
-	const pdfHeight = pdf.internal.pageSize.getHeight()
-	const imgWidth = canvas.width
-	const imgHeight = canvas.height
-	const ratio = Math.min(pdfWidth / imgWidth, pdfHeight / imgHeight)
-	const scaledW = imgWidth * ratio
-	const scaledH = imgHeight * ratio
+		const pdfWidth = pdf.internal.pageSize.getWidth()
+		const pdfHeight = pdf.internal.pageSize.getHeight()
+		const imgWidth = canvas.width
+		const imgHeight = canvas.height
+		const ratio = Math.min(pdfWidth / imgWidth, pdfHeight / imgHeight)
+		const scaledW = imgWidth * ratio
+		const scaledH = imgHeight * ratio
 
-	// Center on page if content fits one page
-	const x = (pdfWidth - scaledW) / 2
-	pdf.addImage(imgData, 'PNG', x, 0, scaledW, scaledH)
+		const x = (pdfWidth - scaledW) / 2
+		pdf.addImage(imgData, 'PNG', x, 0, scaledW, scaledH)
 
-	const filename = buildFilename(task, 'pdf')
-	const blob = pdf.output('blob')
-	downloadBlob(blob, filename)
+		const filename = buildFilename(task, 'pdf')
+		const pdfBlob = pdf.output('blob')
+		downloadBlob(pdfBlob, filename)
+	} finally {
+		// Cleanup
+		URL.revokeObjectURL(blobUrl)
+		if (iframe.parentNode) {
+			iframe.parentNode.removeChild(iframe)
+		}
+	}
 }
 
 // ─── Word (.docx) ────────────────────────────────────────
