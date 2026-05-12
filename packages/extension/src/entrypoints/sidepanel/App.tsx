@@ -1,10 +1,11 @@
-import { History, Send, Settings, Square } from 'lucide-react'
+import { AlertTriangle, History, Send, Settings, Square } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ConfigPanel } from '@/components/ConfigPanel'
+import { ConversationSelector } from '@/components/ConversationSelector'
 import { HistoryDetail } from '@/components/HistoryDetail'
 import { HistoryList } from '@/components/HistoryList'
-import { ActivityCard, EventCard } from '@/components/cards'
+import { ActivityCard, ChatTurnCard, EventCard } from '@/components/cards'
 import { EmptyState, Logo, MotionOverlay, StatusDot } from '@/components/misc'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,38 +24,58 @@ type View =
 	| { name: 'history' }
 	| { name: 'history-detail'; sessionId: string }
 
+/** Extract domain from a URL string for page change detection */
+function extractDomain(url: string): string {
+	try {
+		return new URL(url).hostname
+	} catch {
+		return ''
+	}
+}
+
 export default function App() {
 	const [view, setView] = useState<View>({ name: 'chat' })
 	const [inputValue, setInputValue] = useState('')
 	const historyRef = useRef<HTMLDivElement>(null)
 	const textareaRef = useRef<HTMLTextAreaElement>(null)
+	// Track the URL domain when conversation was last active (for cross-page detection)
+	const [lastKnownDomain, setLastKnownDomain] = useState<string | null>(null)
 
-	const { status, history, activity, currentTask, config, execute, stop, configure } = useAgent()
+	const {
+		status,
+		history,
+		activity,
+		currentTask,
+		config,
+		conversation,
+		chatTurns,
+		execute,
+		stop,
+		configure,
+		newChat,
+		restoreConversation,
+	} = useAgent()
 
-	// Persist session when task finishes
-	const prevStatusRef = useRef(status)
+	// Detect current tab URL for cross-page warning
 	useEffect(() => {
-		const prev = prevStatusRef.current
-		prevStatusRef.current = status
-
-		if (
-			prev === 'running' &&
-			(status === 'completed' || status === 'error') &&
-			history.length > 0 &&
-			currentTask
-		) {
-			saveSession({ task: currentTask, history, status }).catch((err) =>
-				console.error('[SidePanel] Failed to save session:', err)
-			)
-		}
-	}, [status, history, currentTask])
+		if (!chrome.tabs) return
+		chrome.tabs
+			.query({ active: true, currentWindow: true })
+			.then((tabs) => {
+				const url = tabs[0]?.url
+				if (url && conversation?.turns.length) {
+					setLastKnownDomain(extractDomain(url))
+				}
+			})
+			.catch(() => {})
+	}, [conversation])
 
 	// Auto-scroll to bottom on new events
 	useEffect(() => {
 		if (historyRef.current) {
 			historyRef.current.scrollTop = historyRef.current.scrollHeight
 		}
-	}, [history, activity])
+	}, [history, activity, chatTurns])
 
 	const runTask = useCallback(
 		(task: string) => {
@@ -91,6 +112,23 @@ export default function App() {
 		}
 	}
 
+	const handleNewChat = async () => {
+		await newChat()
+		setLastKnownDomain(null)
+	}
+
+	const handleSelectConversation = (conv: Parameters<typeof restoreConversation>[0]) => {
+		restoreConversation(conv)
+		setView({ name: 'chat' })
+	}
+
+	// Determine if we're in cross-page context
+	const isCrossPage =
+		lastKnownDomain &&
+		conversation &&
+		conversation.turns.length > 0 &&
+		lastKnownDomain !== extractDomain(window.location.href || '')
+
 	// --- View routing ---
 
 	if (view.name === 'config') {
@@ -122,6 +160,7 @@ export default function App() {
 				sessionId={view.sessionId}
 				onBack={() => setView({ name: 'history' })}
 				onRerun={runTask}
+				onContinueConversation={handleSelectConversation}
 			/>
 		)
 	}
@@ -129,18 +168,24 @@ export default function App() {
 	// --- Chat view ---
 
 	const isRunning = status === 'running'
-	const showEmptyState = !currentTask && history.length === 0 && !isRunning
+	const showEmptyState =
+		chatTurns.length === 0 && !currentTask && history.length === 0 && !isRunning
+	const hasConversationHistory = chatTurns.length > 0
 
 	return (
 		<div className="relative flex flex-col h-screen bg-background">
 			<MotionOverlay active={isRunning} />
 			{/* Header */}
 			<header className="flex items-center justify-between border-b px-3 py-2">
-				<div className="flex items-center gap-2">
-					<Logo className="size-5" />
-					<span className="text-sm font-medium">AgentRunner 网页分析助手</span>
+				<div className="flex items-center gap-2 min-w-0">
+					<Logo className="size-5 shrink-0" />
+					<ConversationSelector
+						conversation={conversation}
+						onSelect={handleSelectConversation}
+						onNewChat={handleNewChat}
+					/>
 				</div>
-				<div className="flex items-center gap-1">
+				<div className="flex items-center gap-1 shrink-0">
 					<StatusDot status={status} />
 					<Button
 						variant="ghost"
@@ -167,7 +212,15 @@ export default function App() {
 
 			{/* Content */}
 			<main className="flex-1 overflow-hidden flex flex-col">
-				{/* Current task */}
+				{/* Cross-page notice banner */}
+				{isCrossPage && (
+					<div className="flex items-center gap-2 px-3 py-1.5 bg-amber-500/10 border-b border-amber-500/30 text-amber-600 dark:text-amber-400 text-[10px]">
+						<AlertTriangle className="size-3 shrink-0" />
+						<span>当前页面可能与之前对话的网页不同，上下文可能不完全匹配</span>
+					</div>
+				)}
+
+				{/* Current task bar */}
 				{currentTask && (
 					<div className="border-b px-3 py-2 bg-muted/30">
 						<div className="text-[10px] text-muted-foreground uppercase tracking-wide">
@@ -179,10 +232,17 @@ export default function App() {
 					</div>
 				)}
 
-				{/* History */}
+				{/* History area */}
 				<div ref={historyRef} className="flex-1 overflow-y-auto p-3 space-y-2">
 					{showEmptyState && <EmptyState />}
 
+					{/* Historical Q&A turns (multi-turn) */}
+					{hasConversationHistory &&
+						chatTurns.map((turn, index) => (
+							<ChatTurnCard key={turn.id} turn={turn} index={index} />
+						))}
+
+					{/* Current execution events */}
 					{history.map((event, index) => (
 						<EventCard key={index} event={event} currentTask={currentTask} />
 					))}
@@ -197,7 +257,9 @@ export default function App() {
 				<InputGroup className="relative rounded-lg">
 					<InputGroupTextarea
 						ref={textareaRef}
-						placeholder="输入任务描述...（回车发送）"
+						placeholder={
+							hasConversationHistory ? '继续提问...（回车发送）' : '输入任务描述...（回车发送）'
+						}
 						value={inputValue}
 						onChange={(e) => setInputValue(e.target.value)}
 						onKeyDown={handleKeyDown}

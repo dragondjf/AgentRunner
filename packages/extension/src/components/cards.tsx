@@ -8,6 +8,8 @@ import type {
 } from '@page-agent/core'
 import {
 	CheckCircle,
+	ChevronDown,
+	ChevronRight,
 	Download,
 	Eye,
 	Globe,
@@ -21,6 +23,7 @@ import {
 } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
 
+import type { ChatTurn } from '@/lib/db'
 import { ResultMarkdown } from '@/lib/md-renderer'
 import type { ExportFormat } from '@/lib/result-export'
 import { EXPORT_FORMATS, exportResult } from '@/lib/result-export'
@@ -430,6 +433,89 @@ export function ActivityCard({ activity }: { activity: AgentActivity }) {
 				/>
 			</div>
 			<span className={cn('text-xs', info.color)}>{info.text}</span>
+		</div>
+	)
+}
+
+// ── Multi-turn conversation card ──
+
+/** Collapsible Q&A turn card for historical turns in multi-turn conversations */
+export function ChatTurnCard({ turn, index }: { turn: ChatTurn; index: number }) {
+	const [expanded, setExpanded] = useState(false)
+	const isLong = turn.result.length > 150 || turn.task.length > 60
+
+	return (
+		<div
+			className={cn(
+				'rounded-lg border p-2.5 transition-colors',
+				turn.success
+					? 'border-green-500/25 bg-green-500/[0.04]'
+					: 'border-destructive/25 bg-destructive/[0.04]'
+			)}
+		>
+			{/* Header: question + expand toggle */}
+			<div className="flex items-start gap-1.5">
+				<span className="text-[10px] font-semibold text-muted-foreground shrink-0 mt-0.5">
+					Q{index + 1}
+				</span>
+
+				<button
+					type="button"
+					onClick={() => setExpanded(!expanded)}
+					className="flex-1 text-left min-w-0 cursor-pointer group"
+				>
+					<p
+						className={cn(
+							'text-xs font-medium truncate',
+							turn.success ? 'text-green-700 dark:text-green-400' : 'text-destructive'
+						)}
+					>
+						{turn.task}
+					</p>
+					{isLong && (
+						<span className="flex items-center gap-0.5 text-[9px] text-muted-foreground mt-0.5">
+							{expanded ? (
+								<ChevronDown className="size-2.5" />
+							) : (
+								<ChevronRight className="size-2.5" />
+							)}
+							{expanded ? '收起' : '展开'}
+						</span>
+					)}
+				</button>
+
+				{/* Status badge */}
+				<span
+					className={cn(
+						'shrink-0 text-[9px] px-1.5 py-0.5 rounded-full font-medium',
+						turn.success
+							? 'bg-green-500/15 text-green-600 dark:text-green-400'
+							: 'bg-destructive/10 text-destructive'
+					)}
+				>
+					{turn.success ? '成功' : '失败'}
+				</span>
+			</div>
+
+			{/* Expanded result preview */}
+			{(expanded || !isLong) && (
+				<div className="mt-1.5 pl-6 border-l-2 border-muted ml-1">
+					<p
+						className={cn(
+							'text-[11px] break-words',
+							!isLong && 'line-clamp-2',
+							'text-muted-foreground'
+						)}
+					>
+						{turn.result || '(空结果)'}
+					</p>
+					{turn.stepCount !== undefined && (
+						<p className="text-[9px] text-muted-foreground/60 mt-1">
+							{turn.stepCount} 个步骤 · {new Date(turn.timestamp).toLocaleTimeString()}
+						</p>
+					)}
+				</div>
+			)}
 		</div>
 	)
 }

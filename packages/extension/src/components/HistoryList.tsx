@@ -3,6 +3,7 @@ import {
 	ArrowLeft,
 	CheckCircle,
 	History,
+	MessageSquare,
 	RotateCcw,
 	Trash2,
 	XCircle,
@@ -10,7 +11,12 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { type SessionRecord, clearSessions, deleteSession, listSessions } from '@/lib/db'
+import {
+	type ConversationRecord,
+	clearConversations,
+	deleteConversation,
+	listConversations,
+} from '@/lib/db'
 import { downloadHistoryExport } from '@/lib/history-export'
 
 function timeAgo(ts: number): string {
@@ -33,14 +39,14 @@ export function HistoryList({
 	onBack: () => void
 	onRerun: (task: string) => void
 }) {
-	const [sessions, setSessions] = useState<SessionRecord[]>([])
+	const [conversations, setConversations] = useState<ConversationRecord[]>([])
 	const [loading, setLoading] = useState(true)
 
 	const load = useCallback(async () => {
 		try {
-			setSessions(await listSessions())
+			setConversations(await listConversations())
 		} catch (err) {
-			console.error('[HistoryList] Failed to load sessions:', err)
+			console.error('[HistoryList] Failed to load conversations:', err)
 		} finally {
 			setLoading(false)
 		}
@@ -52,18 +58,8 @@ export function HistoryList({
 
 	const handleDelete = async (e: React.MouseEvent, id: string) => {
 		e.stopPropagation()
-		await deleteSession(id)
-		setSessions((prev) => prev.filter((s) => s.id !== id))
-	}
-
-	const handleExport = (e: React.MouseEvent, session: SessionRecord) => {
-		e.stopPropagation()
-		downloadHistoryExport(session.task, session.createdAt, session.history)
-	}
-
-	const handleRerun = (e: React.MouseEvent, task: string) => {
-		e.stopPropagation()
-		onRerun(task)
+		await deleteConversation(id)
+		setConversations((prev) => prev.filter((c) => c.id !== id))
 	}
 
 	return (
@@ -80,14 +76,14 @@ export function HistoryList({
 				>
 					<ArrowLeft className="size-3.5" />
 				</Button>
-				<span className="text-sm font-medium flex-1">历史记录</span>
-				{sessions.length > 0 && (
+				<span className="text-sm font-medium flex-1">历史对话</span>
+				{conversations.length > 0 && (
 					<Button
 						variant="ghost"
 						size="sm"
 						onClick={async () => {
-							await clearSessions()
-							setSessions([])
+							await clearConversations()
+							setConversations([])
 						}}
 						className="text-[10px] text-muted-foreground hover:text-destructive cursor-pointer h-6 px-2"
 					>
@@ -113,68 +109,79 @@ export function HistoryList({
 					</div>
 				)}
 
-				{!loading && sessions.length === 0 && (
+				{!loading && conversations.length === 0 && (
 					<div className="flex flex-col items-center justify-center h-40 gap-2 text-muted-foreground">
 						<History className="size-8 opacity-30" />
-						<p className="text-xs">暂无历史记录</p>
+						<p className="text-xs">暂无历史对话</p>
 					</div>
 				)}
 
-				{sessions.map((session) => (
-					<div
-						key={session.id}
-						role="button"
-						tabIndex={0}
-						onClick={() => onSelect(session.id)}
-						className="w-full text-left px-3 py-2.5 border-b hover:bg-muted/50 transition-colors cursor-pointer flex items-start gap-2 group"
-					>
-						{/* Status icon */}
-						{session.status === 'completed' ? (
-							<CheckCircle className="size-3.5 text-green-500 shrink-0 mt-0.5" />
-						) : (
-							<XCircle className="size-3.5 text-destructive shrink-0 mt-0.5" />
-						)}
+				{conversations.map((conv) => {
+					// Determine overall success status from turns
+					const lastTurn = conv.turns[conv.turns.length - 1]
+					const isSuccess = lastTurn?.success ?? true
 
-						{/* Content */}
-						<div className="flex-1 min-w-0">
-							<p className="text-xs font-medium truncate">{session.task}</p>
-							<div className="flex items-center mt-0.5">
-								<p className="text-[10px] text-muted-foreground">
-									{timeAgo(session.createdAt)} · {session.history.length} 个步骤
-								</p>
-								<div className="flex items-center gap-0.5 ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
-									<button
-										type="button"
-										onClick={(e) => handleRerun(e, session.task)}
-										className="p-0.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-										title="重新运行此任务"
-										aria-label={`重新运行历史任务：${session.task}`}
-									>
-										<RotateCcw className="size-3" />
-									</button>
-									<button
-										type="button"
-										onClick={(e) => handleExport(e, session)}
-										className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-										title="导出历史记录"
-										aria-label={`导出历史记录：${session.task}`}
-									>
-										<ArrowDownToLine className="size-3" />
-									</button>
-									<button
-										type="button"
-										onClick={(e) => handleDelete(e, session.id)}
-										className="p-0.5 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
-										title="删除历史"
-										aria-label={`删除历史：${session.task}`}
-									>
-										<Trash2 className="size-3" />
-									</button>
+					return (
+						<div
+							key={conv.id}
+							role="button"
+							tabIndex={0}
+							onClick={() => onSelect(conv.id)}
+							className="w-full text-left px-3 py-2.5 border-b hover:bg-muted/50 transition-colors cursor-pointer flex items-start gap-2 group"
+						>
+							{/* Status icon */}
+							{isSuccess ? (
+								<CheckCircle className="size-3.5 text-green-500 shrink-0 mt-0.5" />
+							) : (
+								<XCircle className="size-3.5 text-destructive shrink-0 mt-0.5" />
+							)}
+
+							{/* Content */}
+							<div className="flex-1 min-w-0">
+								<p className="text-xs font-medium truncate">{conv.title}</p>
+								<div className="flex items-center mt-0.5">
+									<p className="text-[10px] text-muted-foreground flex items-center gap-1">
+										<MessageSquare className="size-2.5" />
+										{conv.turns.length} 轮
+									</p>
+									<span className="text-[10px] text-muted-foreground/50 mx-1">·</span>
+									<p className="text-[10px] text-muted-foreground">{timeAgo(conv.lastActiveAt)}</p>
+
+									{/* Preview of latest turn */}
+									{lastTurn && (
+										<p className="text-[10px] text-muted-foreground/60 mt-0.5 line-clamp-1">
+											最近：{lastTurn.task}
+										</p>
+									)}
+
+									<div className="flex items-center gap-0.5 ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
+										<button
+											type="button"
+											onClick={(e) => {
+												e.stopPropagation()
+												if (lastTurn) onRerun(lastTurn.task)
+											}}
+											className="p-0.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+											title="重新运行最新一轮"
+											aria-label={`重新运行`}
+										>
+											<RotateCcw className="size-3" />
+										</button>
+										<button
+											type="button"
+											onClick={(e) => handleDelete(e, conv.id)}
+											className="p-0.5 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+											title="删除此对话"
+											aria-label={`删除对话：${conv.title}`}
+										>
+											<Trash2 className="size-3" />
+										</button>
+									</div>
 								</div>
 							</div>
 						</div>
-					</div>
-				))}
+					)
+				})}
 			</div>
 		</div>
 	)
