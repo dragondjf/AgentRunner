@@ -15,10 +15,10 @@ export function StatusDot({ status }: { status: AgentStatus }) {
 	}[status]
 
 	const label = {
-		idle: 'Ready',
-		running: 'Running',
-		completed: 'Done',
-		error: 'Error',
+		idle: '就绪',
+		running: '运行中',
+		completed: '完成',
+		error: '出错',
 	}[status]
 
 	return (
@@ -32,7 +32,7 @@ export function StatusDot({ status }: { status: AgentStatus }) {
 }
 
 export function Logo({ className }: { className?: string }) {
-	return <img src="/assets/page-agent-256.webp" alt="Page Agent" className={cn('', className)} />
+	return <img src="/assets/page-agent-256.webp" alt="AgentRunner" className={cn('', className)} />
 }
 
 // Full-screen ai-motion glow overlay, shown only while running
@@ -98,14 +98,14 @@ export function EmptyState() {
 				<Logo className="relative size-20 opacity-80" />
 			</div>
 			<div>
-				<h2 className="text-base font-medium text-foreground mb-1">Page Agent Ext</h2>
+				<h2 className="text-base font-medium text-foreground mb-1">AgentRunner 网页分析助手</h2>
 				<TypingAnimation
 					className="text-sm text-muted-foreground"
 					words={[
-						'Enter a task to automate this page',
-						'Execute multi-page tasks',
-						'Call this extension from your web page',
-						'Use this extension in your own agents',
+						'输入任务以自动化此页面',
+						'执行多页面任务',
+						'从你的网页调用此扩展',
+						'在你自己的代理中使用此扩展',
 					]}
 					cursorStyle="underscore"
 					loop

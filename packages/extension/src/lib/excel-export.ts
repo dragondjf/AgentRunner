@@ -1,5 +1,5 @@
 /**
- * Excel (.xlsx) Export utilities for Page Agent
+ * Excel (.xlsx) Export utilities for AgentRunner
  * Uses SheetJS (xlsx) to generate real Excel workbooks with formatting
  */
 import * as XLSX from 'xlsx'

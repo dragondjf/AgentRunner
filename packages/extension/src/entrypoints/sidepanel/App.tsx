@@ -138,7 +138,7 @@ export default function App() {
 			<header className="flex items-center justify-between border-b px-3 py-2">
 				<div className="flex items-center gap-2">
 					<Logo className="size-5" />
-					<span className="text-sm font-medium">Page Agent Ext</span>
+					<span className="text-sm font-medium">AgentRunner 网页分析助手</span>
 				</div>
 				<div className="flex items-center gap-1">
 					<StatusDot status={status} />
@@ -147,8 +147,8 @@ export default function App() {
 						size="icon-sm"
 						onClick={() => setView({ name: 'history' })}
 						className="cursor-pointer"
-						aria-label="History"
-						title="History"
+						aria-label="历史记录"
+						title="历史记录"
 					>
 						<History className="size-3.5" />
 					</Button>
@@ -157,8 +157,8 @@ export default function App() {
 						size="icon-sm"
 						onClick={() => setView({ name: 'config' })}
 						className="cursor-pointer"
-						aria-label="Settings"
-						title="Settings"
+						aria-label="设置"
+						title="设置"
 					>
 						<Settings className="size-3.5" />
 					</Button>
@@ -170,7 +170,9 @@ export default function App() {
 				{/* Current task */}
 				{currentTask && (
 					<div className="border-b px-3 py-2 bg-muted/30">
-						<div className="text-[10px] text-muted-foreground uppercase tracking-wide">Task</div>
+						<div className="text-[10px] text-muted-foreground uppercase tracking-wide">
+							当前任务
+						</div>
 						<div className="text-xs font-medium truncate" title={currentTask}>
 							{currentTask}
 						</div>
@@ -195,7 +197,7 @@ export default function App() {
 				<InputGroup className="relative rounded-lg">
 					<InputGroupTextarea
 						ref={textareaRef}
-						placeholder="Describe your task... (Enter to send)"
+						placeholder="输入任务描述...（回车发送）"
 						value={inputValue}
 						onChange={(e) => setInputValue(e.target.value)}
 						onKeyDown={handleKeyDown}
@@ -209,8 +211,8 @@ export default function App() {
 								variant="destructive"
 								onClick={handleStop}
 								className="size-7"
-								aria-label="Stop task"
-								title="Stop task"
+								aria-label="停止任务"
+								title="停止任务"
 							>
 								<Square className="size-3" />
 							</InputGroupButton>
@@ -221,8 +223,8 @@ export default function App() {
 								onClick={() => handleSubmit()}
 								disabled={!inputValue.trim()}
 								className="size-7 cursor-pointer"
-								aria-label="Send"
-								title="Send"
+								aria-label="发送"
+								title="发送"
 							>
 								<Send className="size-3" />
 							</InputGroupButton>

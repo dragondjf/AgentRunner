@@ -142,7 +142,7 @@ export class HubWs {
 		}
 
 		if (!(await this.#checkApproval())) {
-			this.#send({ type: 'error', message: 'User denied the connection request.' })
+			this.#send({ type: 'error', message: '用户拒绝了连接请求。' })
 			return
 		}
 
@@ -165,16 +165,14 @@ export class HubWs {
 			return true
 		}
 
-		const ok = window.confirm(
-			'An external application is requesting to control your browser via Page Agent Ext.\nAllow this session?'
-		)
+		const ok = window.confirm('外部应用正请求通过 AgentRunner 控制你的浏览器，是否允许？')
 		if (ok) this.#approved = true
 		return ok
 	}
 
 	async #handleExecute(msg: ExecuteMessage) {
 		if (this.#busy) {
-			this.#send({ type: 'error', message: 'Hub is busy with another task' })
+			this.#send({ type: 'error', message: 'Hub 正忙于处理其他任务' })
 			return
 		}
 

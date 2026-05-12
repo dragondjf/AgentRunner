@@ -1,11 +1,1 @@
-{
-    "extName": {
-        "message": "Page Agent Ext"
-    },
-    "extDescription": {
-        "message": "AI-powered browser automation assistant. Control web pages with natural language."
-    },
-    "extActionTitle": {
-        "message": "Open Page Agent"
-    }
-}
+{"extName": {"message": "AgentRunner Web Analyzer"}, "extDescription": {"message": "AI-powered browser automation assistant. Control web pages with natural language."}, "extActionTitle": {"message": "Open AgentRunner"}}

@@ -56,9 +56,9 @@ export function DataTableView({ data, task }: DataTableViewProps) {
 			>
 				<div className="flex items-center gap-2">
 					<Table2 className="size-4 text-blue-500" />
-					<span className="text-xs font-medium text-foreground">Data Table</span>
+					<span className="text-xs font-medium text-foreground">数据表</span>
 					<span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-						{rowCount} rows x {colCount} cols
+						{rowCount} 行 x {colCount} 列
 					</span>
 				</div>
 

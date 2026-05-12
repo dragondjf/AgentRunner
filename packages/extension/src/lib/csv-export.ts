@@ -1,5 +1,5 @@
 /**
- * CSV Export utilities for Page Agent
+ * CSV Export utilities for AgentRunner
  * Generates CSV files from structured data tables with proper UTF-8 BOM for Excel compatibility
  */
 
