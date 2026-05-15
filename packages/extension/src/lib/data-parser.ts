@@ -168,7 +168,7 @@ export function parseMarkdownTableBlock(block: string): ParseResult {
 
 	if (rows.length < MIN_ROWS) return { success: false }
 
-	return { success: true, data: { headers, rows } }
+	return { success: true, data: { headers, rows: deduplicateHeaderRow(headers, rows) } }
 }
 
 function parseMdRow(line: string): string[] {
@@ -203,7 +203,7 @@ function tryParseCsvLike(text: string): ParseResult {
 
 	if (rows.length < MIN_ROWS) return { success: false }
 
-	return { success: true, data: { headers, rows } }
+	return { success: true, data: { headers, rows: deduplicateHeaderRow(headers, rows) } }
 }
 
 function parseCsvLine(line: string): string[] {
@@ -239,6 +239,29 @@ function parseCsvLine(line: string): string[] {
 	cells.push(current.trim())
 
 	return cells
+}
+
+// ─── Header Row Deduplication ──────────────────────────────────
+
+/**
+ * Remove the first data row if it exactly matches the header values.
+ *
+ * Some extracted markdown tables (especially from pages without proper `---` separators)
+ * produce a duplicate header row that gets parsed as data by the CSV fallback strategy.
+ * This function detects and removes such duplicates.
+ */
+function deduplicateHeaderRow(
+	headers: string[],
+	rows: Record<string, string>[]
+): Record<string, string>[] {
+	if (rows.length === 0) return rows
+
+	const first = rows[0]
+	const isDuplicate = headers.every(
+		(h) => (first[h] ?? '').trim().toLowerCase() === h.trim().toLowerCase()
+	)
+
+	return isDuplicate ? rows.slice(1) : rows
 }
 
 // ─── Multi-Table Support ───────────────────────────────────────

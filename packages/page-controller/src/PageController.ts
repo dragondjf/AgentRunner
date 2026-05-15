@@ -409,30 +409,111 @@ export class PageController extends EventTarget {
 			const includeCaption = options?.includeCaption !== false
 
 			const allTables = document.querySelectorAll('table')
-			const tablesToProcess =
-				targetIndex !== undefined
-					? allTables[targetIndex]
-						? [allTables[targetIndex]]
-						: []
-					: Array.from(allTables)
+
+			// Apply index filter if specified
+			let tablesToProcess: HTMLTableElement[]
+			if (targetIndex !== undefined) {
+				const matched = allTables[targetIndex] as HTMLTableElement | undefined
+				tablesToProcess = matched ? [matched] : []
+			} else {
+				// When no index specified, process ALL <table> elements
+				// Smart filtering is unreliable for complex UI frameworks (Ant Design, etc.)
+				// Let the upstream (parseAgentResultAll + DataTableView) present all tables to user
+				tablesToProcess = Array.from(allTables) as HTMLTableElement[]
+			}
 
 			if (tablesToProcess.length === 0) {
+				// Provide diagnostic info about skipped tables
+				const diag = Array.from(allTables).map((t, i) => {
+					const cells = t.querySelectorAll('td, th').length
+					const rows = t.querySelectorAll('tr').length
+					const id = t.id || ''
+					const cls = t.className || ''
+					return `  [#${i}] ${cells}cells × ${rows}rows id="${id}" class="${cls}"`
+				})
 				return {
 					success: false,
 					message: JSON.stringify({
 						error:
-							'No table(s) found on page' +
-							(targetIndex !== undefined ? ' at index ' + targetIndex : ''),
+							'No suitable data table found on page' +
+							(targetIndex !== undefined ? ` at index ${targetIndex}` : '') +
+							'. Tables detected:\n' +
+							(diag.length > 0 ? diag.join('\n') : '  (none)'),
 					}),
 				}
+			}
+
+			// ─── Ant Design Table Header/Body Merge (Two-Pass) ──────────────
+			// Ant Design splits a logical table into two separate <table> DOM elements:
+			//   1. .ant-table-header > table  (contains only <thead>)
+			//   2. .ant-table-body > table    (contains only <tbody>)
+			// Without merging, each is extracted independently → empty headers + wrong data.
+			//
+			// Two-pass strategy (fixes order inversion bug):
+			//   Pass 1: Build pairing map (header → body) without producing output
+			//   Pass 2: Output only header tables (with __antBodyTable ref), skip paired bodies
+			// This works correctly regardless of DOM query order (body-before-header or header-before-body).
+			if (targetIndex === undefined) {
+				// Pass 1: Build body→header pairing map
+				const bodyToHeader = new Map<HTMLTableElement, HTMLTableElement>()
+
+				for (const table of tablesToProcess) {
+					const headerContainer = table.closest('.ant-table-header')
+					if (headerContainer) {
+						const tableContainer = headerContainer.closest('.ant-table-container')
+						if (tableContainer) {
+							const siblingBody = tableContainer.querySelector(
+								'.ant-table-body > table'
+							) as HTMLTableElement | null
+							if (siblingBody && tablesToProcess.includes(siblingBody)) {
+								;(table as any).__antBodyTable = siblingBody
+								bodyToHeader.set(siblingBody, table)
+							}
+						}
+					}
+				}
+
+				// Pass 2: Keep only header tables (bodies are accessed via __antBodyTable)
+				tablesToProcess = tablesToProcess.filter((table) => !bodyToHeader.has(table))
 			}
 
 			/**
 			 * Normalize cell text content by collapsing whitespace characters
 			 * (newlines, tabs, multiple spaces) that come from nested HTML elements.
+			 * Also handles <select> (selected option only), <input>, and <button>.
 			 */
 			function normalizeCellText(cell: HTMLElement): string {
-				return (cell.textContent ?? '')
+				// Handle <select> → return selected option text only, not all options
+				const selectEl = cell.querySelector(':scope > select')
+				if (selectEl) {
+					const selected = (selectEl as HTMLSelectElement).selectedIndex
+					const options = selectEl.querySelectorAll('option')
+					if (options.length > 0 && selected >= 0 && selected < options.length) {
+						return (options[selected] as HTMLOptionElement).textContent.trim()
+					}
+					return ''
+				}
+
+				let text = ''
+
+				// Walk child nodes to skip invisible/form elements
+				for (const node of Array.from(cell.childNodes)) {
+					if (node.nodeType === Node.TEXT_NODE) {
+						text += node.textContent ?? ''
+					} else if (node.nodeType === Node.ELEMENT_NODE) {
+						const el = node as HTMLElement
+						const tag = el.tagName.toLowerCase()
+
+						// Skip checkboxes/radio inputs entirely
+						if (tag === 'input' && (el.type === 'checkbox' || el.type === 'radio')) continue
+						// Use button/link text but not hidden inputs
+						if (tag === 'input' && el.type === 'hidden') continue
+
+						text += el.textContent ?? ''
+					}
+				}
+
+				return text
 					.replace(/[\r\n\t]+/g, ' ') // collapse newlines/tabs to single space
 					.replace(/\s{2,}/g, ' ') // collapse multiple spaces
 					.trim()
@@ -441,16 +522,23 @@ export class PageController extends EventTarget {
 			/**
 			 * Parse HTML table into a 2D string matrix, correctly handling
 			 * colspan and rowspan merged cells, including tfoot rows.
+			 *
+			 * @param skipMeasureRow - If true, skip Ant Design's ant-table-measure-row (hidden sizing row)
 			 */
-			function parseTableToMatrix(table: HTMLTableElement): string[][] {
+			function parseTableToMatrix(table: HTMLTableElement, skipMeasureRow = false): string[][] {
 				const matrix: (string | null)[][] = []
 				const rowSpanCount: number[] = []
 
-				const allRows = table.querySelectorAll(
+				const allRowNodes = table.querySelectorAll(
 					':scope > thead > tr, :scope > tbody > tr, :scope > tfoot > tr, :scope > tr'
 				)
 
-				for (const tr of Array.from(allRows)) {
+				// Filter out Ant Design's hidden measure row (used for column-width calculation)
+				const allRows = skipMeasureRow
+					? Array.from(allRowNodes).filter((tr) => !tr.classList.contains('ant-table-measure-row'))
+					: Array.from(allRowNodes)
+
+				for (const tr of allRows) {
 					const rowIdx = matrix.length
 					if (!matrix[rowIdx]) matrix[rowIdx] = []
 					const row = matrix[rowIdx]
@@ -503,17 +591,33 @@ export class PageController extends EventTarget {
 			tablesToProcess.forEach((table, idx) => {
 				const actualIndex = targetIndex !== undefined ? targetIndex : idx
 
+				// Capture table identity for diagnostics
+				const tableId = table.id || ''
+				const tableClass = table.className || ''
+
 				let caption = ''
 				if (includeCaption) {
 					const captionEl = table.caption || table.querySelector('caption')
 					if (captionEl) caption = captionEl.textContent.trim()
 				}
 
-				// Matrix-based parsing with colspan/rowspan + tfoot support
+				// ─── Ant Design Header/Body Merge Handling ────────────────
+				// When this header table has a linked body table (__antBodyTable),
+				// extract headers from the header table and data from the body table.
+				const bodyTable = (table as any).__antBodyTable as HTMLTableElement | undefined
+				const isAntDesignMerge = !!bodyTable
+
+				// Parse the primary (header) table matrix
 				const rawMatrix = parseTableToMatrix(table)
 				if (rawMatrix.length === 0) return
 
-				// Collect all row elements for header mapping
+				// Also parse body table separately if this is an Ant Design merge
+				let bodyMatrix: string[][] | null = null
+				if (isAntDesignMerge && bodyTable) {
+					bodyMatrix = parseTableToMatrix(bodyTable, true) // skip measure row in body
+				}
+
+				// Collect all row elements for header mapping (from primary table)
 				const allRowEls = table.querySelectorAll(
 					':scope > thead > tr, :scope > tbody > tr, :scope > tfoot > tr, :scope > tr'
 				)
@@ -544,27 +648,39 @@ export class PageController extends EventTarget {
 					}
 				}
 
-				// Collect data rows (including tfoot as data rows)
-				const tfoot = table.querySelector('tfoot')
-				const tfootRowCount = tfoot ? tfoot.querySelectorAll('tr').length : 0
+				// Collect data rows
 				const dataRows: string[][] = []
 				const maxRowsVal = maxRows ?? Infinity
-				const dataEndRow = tfoot ? rawMatrix.length - tfootRowCount : rawMatrix.length
 
-				for (let r = dataStartRow; r < dataEndRow; r++) {
-					if (dataRows.length >= maxRowsVal) break
-					if (rawMatrix[r].some((cell) => cell.length > 0)) {
-						dataRows.push(rawMatrix[r])
+				if (isAntDesignMerge && bodyMatrix) {
+					// Ant Design merge: use body table's rows as data (already measure-row-free)
+					for (const row of bodyMatrix) {
+						if (dataRows.length >= maxRowsVal) break
+						if (row.some((cell) => cell.length > 0)) {
+							dataRows.push(row)
+						}
 					}
-				}
+				} else {
+					// Standard path: collect data from the same table
+					const tfoot = table.querySelector('tfoot')
+					const tfootRowCount = tfoot ? tfoot.querySelectorAll('tr').length : 0
+					const dataEndRow = tfoot ? rawMatrix.length - tfootRowCount : rawMatrix.length
 
-				// Append tfoot rows as data (they contain totals/summaries)
-				if (tfoot && includeHeaders) {
-					const tfootStartRow = rawMatrix.length - tfootRowCount
-					for (let r = tfootStartRow; r < rawMatrix.length; r++) {
+					for (let r = dataStartRow; r < dataEndRow; r++) {
 						if (dataRows.length >= maxRowsVal) break
 						if (rawMatrix[r].some((cell) => cell.length > 0)) {
 							dataRows.push(rawMatrix[r])
+						}
+					}
+
+					// Append tfoot rows as data (they contain totals/summaries)
+					if (tfoot && includeHeaders) {
+						const tfootStartRow = rawMatrix.length - tfootRowCount
+						for (let r = tfootStartRow; r < rawMatrix.length; r++) {
+							if (dataRows.length >= maxRowsVal) break
+							if (rawMatrix[r].some((cell) => cell.length > 0)) {
+								dataRows.push(rawMatrix[r])
+							}
 						}
 					}
 				}
@@ -572,6 +688,8 @@ export class PageController extends EventTarget {
 				results.push({
 					index: actualIndex,
 					caption: caption || undefined,
+					tableId: tableId || undefined,
+					tableClass: tableClass || undefined,
 					headers,
 					data: dataRows,
 					rowCount: dataRows.length,
@@ -630,7 +748,13 @@ export class PageController extends EventTarget {
 
 			// Default: Markdown format with multi-row header merge
 			let md = ''
-			parsed.tables.forEach((table: any) => {
+			parsed.tables.forEach((table: any, ti: number) => {
+				// Table identification header (helps debug which table was extracted)
+				const tableLabel =
+					[table.tableId, table.tableClass].filter(Boolean).join('.') || `#${table.index}`
+				if (parsed.tableCount > 1) {
+					md += `**表格 ${ti + 1}** (\`${tableLabel}\` — ${table.colCount}列 × ${table.rowCount}行)\n\n`
+				}
 				if (table.caption) md += `### ${table.caption}\n\n`
 
 				// Handle multi-row headers: merge into single header row

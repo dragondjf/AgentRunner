@@ -1,10 +1,23 @@
-import { AlertTriangle, Download, History, LayoutGrid, Send, Settings, Square } from 'lucide-react'
+import {
+	AlertTriangle,
+	CheckCircle2,
+	Download,
+	Globe,
+	History,
+	LayoutGrid,
+	Send,
+	Settings,
+	Square,
+	Table2,
+} from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ConfigPanel } from '@/components/ConfigPanel'
 import { ConversationSelector } from '@/components/ConversationSelector'
+import { DataTableView } from '@/components/DataTableView'
 import { HistoryDetail } from '@/components/HistoryDetail'
 import { HistoryList } from '@/components/HistoryList'
+import { QuickExtractButton } from '@/components/QuickExtractButton'
 import { SessionExportButton } from '@/components/SessionExportButton'
 import { TemplateList } from '@/components/TemplateList'
 import { TemplateManager } from '@/components/TemplateManager'
@@ -17,8 +30,10 @@ import {
 	InputGroupButton,
 	InputGroupTextarea,
 } from '@/components/ui/input-group'
+import { parseAgentResultAll } from '@/lib/data-parser'
 import { saveSession } from '@/lib/db'
-import { fromConversation } from '@/lib/session-export'
+import { ResultMarkdown } from '@/lib/md-renderer'
+import { type SessionExportData, fromConversation } from '@/lib/session-export'
 
 import { useAgent } from '../../agent/useAgent'
 
@@ -29,12 +44,48 @@ type View =
 	| { name: 'history-detail'; sessionId: string }
 	| { name: 'templates' }
 
+/** A single quick-extract turn (accumulated like chat messages) */
+interface QuickExtractTurn {
+	id: string
+	url: string
+	timestamp: number
+	result?: string // markdown text on success
+	error?: string // error message on failure
+}
+
 /** Extract domain from a URL string for page change detection */
 function extractDomain(url: string): string {
 	try {
 		return new URL(url).hostname
 	} catch {
 		return ''
+	}
+}
+
+/** Render quick-extract result: tables if available, otherwise markdown */
+function renderQuickExtractResult(result: string) {
+	const parsed = parseAgentResultAll(result)
+	const tables = parsed?.success && parsed.data?.length > 0 ? parsed.data : []
+	return tables.length > 0 ? (
+		<div className="space-y-3">
+			{tables.map((table, i) => (
+				<DataTableView key={i} data={table} task={`快速提取 #${i + 1}`} />
+			))}
+		</div>
+	) : (
+		<ResultMarkdown text={result} task="快速提取" />
+	)
+}
+
+/** Truncate URL for display */
+function truncateUrl(url: string, maxLen = 40): string {
+	try {
+		const u = new URL(url)
+		return u.hostname + u.pathname.length > 10
+			? u.pathname.slice(0, maxLen - u.hostname.length) + '...'
+			: ''
+	} catch {
+		return url.slice(0, maxLen)
 	}
 }
 
@@ -45,6 +96,10 @@ export default function App() {
 	const textareaRef = useRef<HTMLTextAreaElement>(null)
 	// Track the URL domain when conversation was last active (for cross-page detection)
 	const [lastKnownDomain, setLastKnownDomain] = useState<string | null>(null)
+
+	// Multi-turn quick extract state (accumulates like chat messages)
+	const [quickExtracts, setQuickExtracts] = useState<QuickExtractTurn[]>([])
+	const [extractingId, setExtractingId] = useState<string | null>(null)
 
 	const {
 		status,
@@ -61,7 +116,7 @@ export default function App() {
 		restoreConversation,
 	} = useAgent()
 
-	// Detect current tab URL for cross-page warning
+	// Detect current tab URL for cross-page detection
 	useEffect(() => {
 		if (!chrome.tabs) return
 		chrome.tabs
@@ -80,7 +135,7 @@ export default function App() {
 		if (historyRef.current) {
 			historyRef.current.scrollTop = historyRef.current.scrollHeight
 		}
-	}, [history, activity, chatTurns])
+	}, [history, activity, chatTurns, quickExtracts])
 
 	const runTask = useCallback(
 		(task: string) => {
@@ -120,6 +175,8 @@ export default function App() {
 	const handleNewChat = async () => {
 		await newChat()
 		setLastKnownDomain(null)
+		setQuickExtracts([])
+		setExtractingId(null)
 	}
 
 	const handleSelectConversation = (conv: Parameters<typeof restoreConversation>[0]) => {
@@ -127,12 +184,78 @@ export default function App() {
 		setView({ name: 'chat' })
 	}
 
+	// ── Quick Extract callbacks (multi-turn accumulation) ──
+
+	/** Get current tab URL for the extract turn */
+	const getCurrentUrl = useCallback(async (): Promise<string> => {
+		if (!chrome.tabs) return ''
+		try {
+			const tabs = await chrome.tabs.query({ active: true, currentWindow: true })
+			return tabs[0]?.url ?? ''
+		} catch {
+			return ''
+		}
+	}, [])
+
+	/** Ref to track the currently extracting turn ID (avoids stale closure in async callbacks) */
+	const extractingIdRef = useRef<string | null>(null)
+
+	const handleQuickExtractStart = useCallback(async () => {
+		const id = `qe-${Date.now()}`
+		const url = await getCurrentUrl()
+		extractingIdRef.current = id // Sync ref immediately
+		setExtractingId(id)
+		// Prepend an empty loading entry at top (most recent first display)
+		setQuickExtracts((prev) => [{ id, url, timestamp: Date.now() }, ...prev])
+	}, [getCurrentUrl])
+
+	const handleQuickExtract = useCallback((markdownText: string) => {
+		const targetId = extractingIdRef.current // Read from ref (always current)
+		extractingIdRef.current = null
+		setExtractingId(null)
+		if (!targetId) return
+		setQuickExtracts((prev) =>
+			prev.map((t) => (t.id === targetId ? { ...t, result: markdownText } : t))
+		)
+	}, [])
+
+	const handleQuickExtractError = useCallback((errorMsg: string) => {
+		const targetId = extractingIdRef.current // Read from ref (always current)
+		extractingIdRef.current = null
+		setExtractingId(null)
+		if (!targetId) return
+		setQuickExtracts((prev) => prev.map((t) => (t.id === targetId ? { ...t, error: errorMsg } : t)))
+	}, [])
+
 	// Determine if we're in cross-page context
 	const isCrossPage =
 		lastKnownDomain &&
 		conversation &&
 		conversation.turns.length > 0 &&
 		lastKnownDomain !== extractDomain(window.location.href || '')
+
+	// Build export data that includes both conversation turns AND quick extracts
+	const buildExportData = useCallback((): SessionExportData => {
+		if (conversation) return fromConversation(conversation)
+
+		// No conversation — build synthetic data from quick extracts
+		// Reverse to chronological order (oldest-first) so export matches UI display
+		const ordered = [...quickExtracts].reverse()
+		const now = Date.now()
+		return {
+			title: '快速提取会话',
+			turns: ordered.map((qe, i) => ({
+				id: qe.id,
+				task: `一键提取表格 #${i + 1}`,
+				result: qe.result ?? qe.error ?? '(提取中...)',
+				success: !!qe.result,
+				timestamp: qe.timestamp ?? now,
+				stepCount: undefined,
+			})),
+			createdAt: ordered[0]?.timestamp ?? now,
+			lastActiveAt: ordered[ordered.length - 1]?.timestamp ?? now,
+		}
+	}, [conversation, quickExtracts])
 
 	// --- View routing ---
 
@@ -177,9 +300,17 @@ export default function App() {
 	// --- Chat view ---
 
 	const isRunning = status === 'running'
-	const showEmptyState =
-		chatTurns.length === 0 && !currentTask && history.length === 0 && !isRunning
+	// Only count quick-extracts with actual results (not in-flight loading entries)
+	const hasValidExtracts = quickExtracts.some((t) => t.result != null || t.error != null)
 	const hasConversationHistory = chatTurns.length > 0
+
+	// hasContent: treat empty string currentTask same as null/undefined
+	const _hasContent =
+		hasValidExtracts ||
+		chatTurns.length > 0 ||
+		(currentTask != null && currentTask !== '') ||
+		history.length > 0 ||
+		isRunning
 
 	return (
 		<div className="relative flex flex-col h-screen bg-background">
@@ -205,9 +336,9 @@ export default function App() {
 					>
 						<LayoutGrid className="size-3.5" />
 					</Button>
-					{hasConversationHistory && conversation && (
+					{_hasContent && (
 						<SessionExportButton
-							data={fromConversation(conversation)}
+							data={buildExportData()}
 							trigger={<Download className="size-3.5" />}
 							triggerClassName="cursor-pointer p-1 hover:bg-muted rounded-sm transition-colors"
 						/>
@@ -260,10 +391,90 @@ export default function App() {
 
 				{/* History area */}
 				<div ref={historyRef} className="flex-1 overflow-y-auto p-3 space-y-2">
-					{showEmptyState && (
+					{/* Welcome / empty state — shown only when no content at all */}
+					{!_hasContent && (
 						<EmptyState>
 							<TemplateList onSelect={runTask} disabled={isRunning} />
+							<div className="mt-3 pt-3 border-t border-border/50 w-full max-w-sm">
+								<QuickExtractButton
+									disabled={isRunning}
+									onStart={handleQuickExtractStart}
+									onExtract={handleQuickExtract}
+									onError={handleQuickExtractError}
+								/>
+							</div>
 						</EmptyState>
+					)}
+
+					{/* ── Quick Extract Turns (newest first, rendered chronologically) ── */}
+					{[...quickExtracts].reverse().map((turn) => {
+						const isLoading = turn.id === extractingId
+						const isSuccess = !!turn.result
+						const isError = !!turn.error && !isLoading
+
+						return (
+							<div
+								key={turn.id}
+								className="rounded-lg border border-border/50 bg-card overflow-hidden"
+							>
+								{/* Card header */}
+								<div className="flex items-center gap-2 px-3 py-2 bg-muted/40 border-b border-border/30">
+									<Table2 className="size-3.5 text-blue-500 shrink-0" />
+									<span className="text-[11px] font-medium text-foreground/80 truncate">
+										一键提取所有表格
+									</span>
+									{turn.url && (
+										<span
+											className="flex items-center gap-0.5 text-[9px] text-muted-foreground ml-1 truncate max-w-[140px]"
+											title={turn.url}
+										>
+											<Globe className="size-2.5 shrink-0" />
+											{truncateUrl(turn.url)}
+										</span>
+									)}
+									<span className="ml-auto shrink-0">
+										{isLoading && (
+											<span className="text-[9px] text-blue-500 animate-pulse">提取中...</span>
+										)}
+										{isSuccess && (
+											<span className="flex items-center gap-0.5 text-[9px] text-green-600 dark:text-green-400">
+												<CheckCircle2 className="size-3" />
+												成功
+											</span>
+										)}
+										{isError && <span className="text-[9px] text-destructive">失败</span>}
+									</span>
+								</div>
+
+								{/* Card body */}
+								<div className="p-3">
+									{isLoading && !turn.result && (
+										<div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
+											<div className="size-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+											正在提取当前页面表格...
+										</div>
+									)}
+									{turn.error && !isLoading && (
+										<div className="text-[11px] text-destructive bg-destructive/10 rounded px-2.5 py-2 break-all">
+											{turn.error}
+										</div>
+									)}
+									{turn.result && renderQuickExtractResult(turn.result)}
+								</div>
+							</div>
+						)
+					})}
+
+					{/* "New extraction" button after existing results — only when not in empty state (EmptyState has its own) */}
+					{_hasContent && quickExtracts.length > 0 && (
+						<div className="w-full max-w-sm mx-auto">
+							<QuickExtractButton
+								disabled={isRunning || extractingId !== null}
+								onStart={handleQuickExtractStart}
+								onExtract={handleQuickExtract}
+								onError={handleQuickExtractError}
+							/>
+						</div>
 					)}
 
 					{/* Historical Q&A turns (multi-turn) */}
