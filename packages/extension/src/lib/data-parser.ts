@@ -240,3 +240,71 @@ function parseCsvLine(line: string): string[] {
 
 	return cells
 }
+
+// ─── Multi-Table Support ───────────────────────────────────────
+
+/**
+ * Parse ALL markdown table blocks from text (not just the first one).
+ * Used by md-renderer splitContent for consistent multi-table rendering.
+ *
+ * @returns Array of parsed tables in document order
+ */
+export function parseAllMarkdownTables(text: string): ParseResult[] {
+	const results: ParseResult[] = []
+	const tableRegex = /^\|.+\|[\r\n]+\|[-:\s|]+\|[\r\n]+((?:\|.+\|[\r\n]*)+)/gm
+	let match: RegExpExecArray | null
+
+	while ((match = tableRegex.exec(text)) !== null) {
+		const result = parseMarkdownTableBlock(match[0])
+		if (result.success && result.data) {
+			results.push(result)
+		}
+	}
+
+	return results
+}
+
+/**
+ * Enhanced parseAgentResult that returns all found tables.
+ * Falls back to single-table behavior for backward compat.
+ */
+export function parseAgentResultAll(text: string): {
+	success: boolean
+	data?: DataTable[]
+	reason?: string
+} {
+	if (!text || !text.trim()) return { success: false, reason: 'Empty text' }
+
+	// Strategy 1: Multiple JSON arrays
+	const jsonMatches = /(?:```(?:json)?\s*\n?)?(\[[\s\S]*?\])(?:\n?```)?/g
+	let jsonMatch: RegExpExecArray | null
+	const allData: DataTable[] = []
+	while ((jsonMatch = jsonMatches.exec(text)) !== null) {
+		try {
+			const arr = JSON.parse(jsonMatch[1])
+			if (Array.isArray(arr) && arr.length >= MIN_ROWS) {
+				const result = tryParseJsonArray(
+					text.slice(jsonMatch.index, jsonMatch.index + jsonMatch[0].length)
+				)
+				if (result.success && result.data) allData.push(result.data)
+			}
+		} catch {
+			/* skip */
+		}
+	}
+	if (allData.length > 0) return { success: true, data: allData }
+
+	// Strategy 2: All markdown tables
+	const mdTables = parseAllMarkdownTables(text)
+	if (mdTables.length > 0) {
+		return { success: true, data: mdTables.map((t) => t.data!).filter(Boolean) }
+	}
+
+	// Strategy 3: CSV fallback
+	const csvResult = tryParseCsvLike(text.trim())
+	if (csvResult.success && csvResult.data) {
+		return { success: true, data: [csvResult.data] }
+	}
+
+	return { success: false, reason: 'No structured data detected' }
+}

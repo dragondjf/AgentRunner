@@ -127,6 +127,7 @@
         ]
     },
     "dependencies": {
+        "@page-agent/mcp": "^1.8.2",
         "ext": "^1.7.0",
         "wxt": "^0.20.26"
     }

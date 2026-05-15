@@ -3,6 +3,25 @@
  */
 import { PageController } from '@page-agent/page-controller'
 
+/**
+ * Check if an error indicates the extension context was invalidated.
+ * This happens when the extension is reloaded while content script is still running on existing tabs.
+ */
+function isContextInvalidatedError(error: unknown): boolean {
+	const msg = error instanceof Error ? error.message : String(error)
+	return msg.includes('Extension context invalidated') || msg.includes('Extension context removed')
+}
+
+/**
+ * Safely access chrome.* APIs. Returns undefined if extension context is invalidated.
+ */
+function safeStorageGet(keys: string | string[]): Promise<Record<string, any> | undefined> {
+	return chrome.storage.local.get(keys).catch((error) => {
+		if (isContextInvalidatedError(error)) return undefined
+		throw error
+	})
+}
+
 export function initPageController() {
 	let pageController: PageController | null = null
 	let intervalID: number | null = null
@@ -13,7 +32,9 @@ export function initPageController() {
 			return (response as { tabId: number | null }).tabId
 		})
 		.catch((error) => {
-			console.error('[RemotePageController.ContentScript]: Failed to get my tab id', error)
+			if (!isContextInvalidatedError(error)) {
+				console.error('[RemotePageController.ContentScript]: Failed to get my tab id', error)
+			}
 			return null
 		})
 
@@ -28,12 +49,28 @@ export function initPageController() {
 	}
 
 	intervalID = window.setInterval(async () => {
-		const agentHeartbeat = (await chrome.storage.local.get('agentHeartbeat')).agentHeartbeat
+		const storage = await safeStorageGet(['agentHeartbeat', 'isAgentRunning', 'currentTabId'])
+
+		// Extension was reloaded — context invalidated. Stop the interval to avoid flooding console.
+		if (storage === undefined) {
+			if (intervalID !== null) {
+				window.clearInterval(intervalID)
+				intervalID = null
+			}
+			if (pageController) {
+				pageController.dispose()
+				pageController = null
+			}
+			console.warn('[RemotePageController.ContentScript]: Extension context invalidated, stopping.')
+			return
+		}
+
+		const agentHeartbeat: number | undefined = storage.agentHeartbeat
+		const isAgentRunning: boolean | undefined = storage.isAgentRunning
+		const currentTabId: number | undefined = storage.currentTabId
+
 		const now = Date.now()
 		const agentInTouch = typeof agentHeartbeat === 'number' && now - agentHeartbeat < 2_000
-
-		const isAgentRunning = (await chrome.storage.local.get('isAgentRunning')).isAgentRunning
-		const currentTabId = (await chrome.storage.local.get('currentTabId')).currentTabId
 
 		const shouldShowMask = isAgentRunning && agentInTouch && currentTabId === (await myTabIdPromise)
 
@@ -59,10 +96,6 @@ export function initPageController() {
 
 	chrome.runtime.onMessage.addListener((message, sender, sendResponse): true | undefined => {
 		if (message.type !== 'PAGE_CONTROL') {
-			// sendResponse({
-			// 	success: false,
-			// 	error: `[RemotePageController.ContentScript]: Invalid message type: ${message.type}`,
-			// })
 			return
 		}
 
@@ -82,21 +115,44 @@ export function initPageController() {
 			case 'scroll':
 			case 'scroll_horizontally':
 			case 'execute_javascript':
+			case 'extract_table':
 				pc[methodName](...(payload || []))
-					.then((result: any) => sendResponse(result))
-					.catch((error: any) =>
-						sendResponse({
-							success: false,
-							error: error instanceof Error ? error.message : String(error),
-						})
-					)
+					.then((result: any) => {
+						try {
+							sendResponse(result)
+						} catch (e) {
+							if (!isContextInvalidatedError(e)) console.error('[Content] sendResponse failed:', e)
+						}
+					})
+					.catch((error: any) => {
+						try {
+							sendResponse({
+								success: false,
+								error: error instanceof Error ? error.message : String(error),
+							})
+						} catch (e) {
+							if (!isContextInvalidatedError(e)) console.error('[Content] sendResponse error:', e)
+						}
+					})
+				break
+
+			case 'ping':
+				try {
+					sendResponse({ pong: true, url: window.location.href })
+				} catch (e) {
+					if (!isContextInvalidatedError(e)) console.error('[Content] ping response failed:', e)
+				}
 				break
 
 			default:
-				sendResponse({
-					success: false,
-					error: `Unknown PAGE_CONTROL action: ${action}`,
-				})
+				try {
+					sendResponse({
+						success: false,
+						error: `Unknown PAGE_CONTROL action: ${action}`,
+					})
+				} catch (e) {
+					console.error('[Content] default response failed:', e)
+				}
 		}
 
 		return true
@@ -128,6 +184,8 @@ function getMethodName(action: string): string {
 			return 'scrollHorizontally' as const
 		case 'execute_javascript':
 			return 'executeJavascript' as const
+		case 'extract_table':
+			return 'extractTable' as const
 
 		default:
 			return action

@@ -81,8 +81,29 @@ export function normalizeResponse(response: any, tools?: Map<string, PageAgentTo
 
 	// fix double stringified arguments
 	resolvedArguments = safeJsonParse(resolvedArguments)
-	if (resolvedArguments.action) {
+
+	// Safety: ensure resolvedArguments is always an object after all parsing
+	if (typeof resolvedArguments === 'string') {
+		log('resolvedArguments is still a string, attempting deeper parse...')
+		resolvedArguments = safeJsonParse(resolvedArguments)
+		if (typeof resolvedArguments === 'string') {
+			// Last resort: the string might contain embedded newlines or control chars; strip and retry
+			const cleaned = resolvedArguments.replace(/[\n\r\t]/g, '').trim()
+			resolvedArguments = safeJsonParse(cleaned)
+		}
+	}
+
+	if (
+		typeof resolvedArguments === 'object' &&
+		resolvedArguments !== null &&
+		resolvedArguments.action
+	) {
 		resolvedArguments.action = safeJsonParse(resolvedArguments.action)
+
+		// Safety: action could still be a string after safeJsonParse (e.g., double-wrapped)
+		if (typeof resolvedArguments.action === 'string') {
+			resolvedArguments.action = safeJsonParse(resolvedArguments.action)
+		}
 	}
 
 	// validate and fix action input using tool schemas
@@ -91,9 +112,13 @@ export function normalizeResponse(response: any, tools?: Map<string, PageAgentTo
 	}
 
 	// fix incomplete formats
-	if (!resolvedArguments.action) {
-		log(`#5: fixing tool_call`)
-		resolvedArguments.action = { wait: { seconds: 1 } }
+	if (
+		typeof resolvedArguments !== 'object' ||
+		resolvedArguments === null ||
+		!resolvedArguments.action
+	) {
+		log(`#5: fixing tool_call (resolvedArgs type: ${typeof resolvedArguments})`)
+		resolvedArguments = { action: { wait: { seconds: 1 } } }
 	}
 
 	// pack back to standard format

@@ -66,6 +66,13 @@ export class MultiPageAgent extends PageAgentCore {
 				await chrome.storage.local.set({
 					isAgentRunning: true,
 				})
+
+				// Post-init content script health check — runs AFTER tab is selected
+				const csError = await pageController.ensureContentScript()
+				if (csError) {
+					console.warn('[MultiPageAgent] Content script not alive:', csError)
+					throw new Error(`[CONTENT_SCRIPT_DISCONNECTED] ${csError}`)
+				}
 			},
 
 			onAfterTask: async () => {

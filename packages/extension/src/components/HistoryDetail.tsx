@@ -1,6 +1,7 @@
-import { ArrowLeft, MessageSquare, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowLeft, Download, MessageSquare, RotateCcw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { SessionExportButton } from '@/components/SessionExportButton'
 import { ChatTurnCard, EventCard } from '@/components/cards'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,6 +12,7 @@ import {
 	getSession,
 	listSessions,
 } from '@/lib/db'
+import { fromConversation } from '@/lib/session-export'
 
 export function HistoryDetail({
 	sessionId,
@@ -57,6 +59,11 @@ export function HistoryDetail({
 						<MessageSquare className="size-3" />
 						{conversation.turns.length} 轮
 					</span>
+					<SessionExportButton
+						data={fromConversation(conversation)}
+						trigger={<Download className="size-3.5" />}
+						triggerClassName="cursor-pointer p-1 hover:bg-muted rounded-sm transition-colors"
+					/>
 				</header>
 
 				{/* Turns list */}

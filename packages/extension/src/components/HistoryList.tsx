@@ -2,6 +2,7 @@ import {
 	ArrowDownToLine,
 	ArrowLeft,
 	CheckCircle,
+	Download,
 	History,
 	MessageSquare,
 	RotateCcw,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
+import { SessionExportButton } from '@/components/SessionExportButton'
 import { Button } from '@/components/ui/button'
 import {
 	type ConversationRecord,
@@ -18,6 +20,7 @@ import {
 	listConversations,
 } from '@/lib/db'
 import { downloadHistoryExport } from '@/lib/history-export'
+import { fromConversation } from '@/lib/session-export'
 
 function timeAgo(ts: number): string {
 	const seconds = Math.floor((Date.now() - ts) / 1000)
@@ -167,6 +170,12 @@ export function HistoryList({
 										>
 											<RotateCcw className="size-3" />
 										</button>
+										<SessionExportButton
+											data={fromConversation(conv)}
+											trigger={<Download className="size-3" />}
+											triggerClassName="p-0.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+											align="left"
+										/>
 										<button
 											type="button"
 											onClick={(e) => handleDelete(e, conv.id)}

@@ -64,7 +64,7 @@ function buildFilename(task: string | undefined, ext: string): string {
 	return prefix + '-' + ts + '.' + ext
 }
 
-function downloadBlob(blob: Blob, filename: string): void {
+export function downloadBlob(blob: Blob, filename: string): void {
 	const url = URL.createObjectURL(blob)
 	const link = document.createElement('a')
 	link.href = url
@@ -85,7 +85,7 @@ export function exportMarkdown({ text }: ExportOptions): void {
 
 // ─── HTML ────────────────────────────────────────────────
 
-function markdownToHtml(md: string): string {
+export function markdownToHtml(md: string): string {
 	let html = md.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 	// ── Table parsing (MUST be before other transforms) ──
@@ -187,7 +187,7 @@ function markdownToHtml(md: string): string {
 	return html
 }
 
-const HTML_TEMPLATE = function (title: string, bodyContent: string) {
+export const HTML_TEMPLATE = function (title: string, bodyContent: string) {
 	return (
 		'<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<title>' +
 		title +
@@ -365,7 +365,7 @@ export async function exportPdf({ text, task }: ExportOptions): Promise<void> {
 
 const FENCED_START = '\x60\x60\x60'
 
-function parseMarkdownToDocxChildren(md: string): Paragraph[] {
+export function parseMarkdownToDocxChildren(md: string): Paragraph[] {
 	const children: Paragraph[] = []
 	const lines = md.split('\n')
 	let i = 0

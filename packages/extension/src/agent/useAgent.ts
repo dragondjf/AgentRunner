@@ -14,11 +14,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
 	type ChatTurn,
 	type ConversationRecord,
+	type SessionRecord,
 	appendTurn,
 	createConversation,
 	saveSession,
 } from '../lib/db'
 import { MultiPageAgent } from './MultiPageAgent'
+import { RemotePageController } from './RemotePageController'
 import { DEMO_CONFIG, migrateLegacyEndpoint } from './constants'
 
 /** Language preference: undefined means follow system */
@@ -135,7 +137,7 @@ export function useAgent(): UseAgentResult {
 	const [conversation, setConversation] = useState<ConversationRecord | null>(null)
 	const [chatTurns, setChatTurns] = useState<ChatTurn[]>([])
 
-	// Track if current execution was aborted (to skip turn append)
+	// Track if current execution was aborted (to mark turn result appropriately)
 	const abortedRef = useRef(false)
 
 	useEffect(() => {
@@ -195,38 +197,48 @@ export function useAgent(): UseAgentResult {
 		}
 	}, [config])
 
-	// Auto-persist turn when task finishes
+	// Auto-persist turn when task finishes (including abort / stop / unmount)
 	const prevStatusRef = useRef(status)
 	const rawTaskRef = useRef('')
 	useEffect(() => {
 		const prev = prevStatusRef.current
 		prevStatusRef.current = status
 
-		// Task completed or errored → persist session + append turn
-		if (
+		// Task finished → persist session + append turn (covers completed/error/stopped/interrupted)
+		const isFinishing =
 			prev === 'running' &&
-			(status === 'completed' || status === 'error') &&
+			(status === 'completed' || status === 'error' || status === 'idle') &&
 			history.length > 0 &&
 			rawTaskRef.current
-		) {
+
+		if (isFinishing) {
 			const taskText = rawTaskRef.current
 			rawTaskRef.current = ''
 
-			// Always save session record for detailed archive
+			const wasAborted = abortedRef.current
+			// Map to extended status: stopped for user-initiated abort, otherwise preserve original
+			const effectiveStatus: SessionRecord['status'] = wasAborted
+				? 'stopped'
+				: status === 'completed'
+					? 'completed'
+					: 'error'
+
+			// Always save session record (including aborted ones)
 			saveSession({
 				task: taskText,
 				history,
-				status: status === 'completed' ? 'completed' : 'error',
+				status: effectiveStatus,
 				conversationId: conversation?.id,
 			}).catch((err) => console.error('[useAgent] Failed to save session:', err))
 
-			// Append chat turn (skip if aborted)
-			if (!abortedRef.current && conversation) {
+			// Always append chat turn — mark with prefix when abnormal termination
+			if (conversation) {
 				const { text, success, stepCount } = extractResultFromHistory(history)
+				const prefix = wasAborted ? '[已中止] ' : !success && !wasAborted ? '[错误] ' : ''
 				const newTurn: Omit<ChatTurn, 'id'> = {
 					task: taskText,
-					result: text,
-					success,
+					result: `${prefix}${text || '会话未完成'}`,
+					success: wasAborted ? false : success,
 					timestamp: Date.now(),
 					stepCount,
 				}
@@ -243,6 +255,50 @@ export function useAgent(): UseAgentResult {
 			abortedRef.current = false
 		}
 	}, [status, history, conversation])
+
+	// ── Emergency save on component unmount ──
+	// Prevents data loss when user closes the sidepanel while agent is still running
+	const emergencySaveRef = useRef<{
+		status: AgentStatus
+		history: HistoricalEvent[]
+		conversation: ConversationRecord | null
+		rawTask: string
+	}>({
+		status: 'idle',
+		history: [],
+		conversation: null,
+		rawTask: '',
+	})
+	// Keep refs in sync without re-creating the cleanup effect
+	emergencySaveRef.current = { status, history, conversation, rawTask: rawTaskRef.current }
+
+	useEffect(() => {
+		return () => {
+			const { status: s, history: h, conversation: conv, rawTask } = emergencySaveRef.current
+			const hasUnsavedData = (s === 'running' || h.length > 0) && rawTask && conv
+			if (hasUnsavedData) {
+				const { text, success, stepCount } = extractResultFromHistory(h)
+				saveSession({
+					task: rawTask,
+					history: h,
+					status: 'interrupted',
+					conversationId: conv.id,
+				}).catch(console.error)
+
+				appendTurn(conv.id, {
+					task: rawTask,
+					result: `[中断] ${text || '会话被意外中断（如关闭面板）'}`,
+					success: false,
+					timestamp: Date.now(),
+					stepCount,
+				}).catch(console.error)
+
+				console.warn('[useAgent] Emergency save on unmount — data preserved')
+			}
+		}
+		// Intentionally empty deps: this effect runs once on mount, cleanup on unmount
+		// Reads from emergencySaveRef to always get latest values
+	}, [])
 
 	const execute = useCallback(
 		async (task: string) => {
@@ -309,6 +365,7 @@ export function useAgent(): UseAgentResult {
 		setChatTurns([])
 		setCurrentTask('')
 		setHistory([])
+		setStatus('idle')
 		return conv
 	}, [])
 

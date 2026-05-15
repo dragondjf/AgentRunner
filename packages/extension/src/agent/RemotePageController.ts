@@ -18,6 +18,17 @@ function sendMessage(message: {
 	})
 }
 
+/** Error message pattern indicating content script is not connected */
+const CONTENT_SCRIPT_NOT_FOUND_PATTERNS = [
+	'Receiving end does not exist',
+	'Could not establish connection',
+	'The message port closed before a response was received',
+]
+
+function isContentScriptNotFoundError(errorMsg: string): boolean {
+	return CONTENT_SCRIPT_NOT_FOUND_PATTERNS.some((p) => errorMsg.includes(p))
+}
+
 /**
  * Agent side page controller.
  * - live in the agent env (extension page or content script)
@@ -46,6 +57,46 @@ export class RemotePageController {
 		return title || ''
 	}
 
+	/**
+	 * Check if the content script is alive on the current tab.
+	 * Returns true if content script responds, false otherwise.
+	 */
+	async checkContentScriptAlive(): Promise<{ alive: boolean; error?: string }> {
+		if (!this.currentTabId) return { alive: false, error: 'No tab selected' }
+
+		const result = await sendMessage({
+			type: 'PAGE_CONTROL',
+			action: 'ping_content_script',
+			targetTabId: this.currentTabId,
+		})
+
+		if (!result) return { alive: false, error: 'No response from background service worker' }
+
+		if (result.alive) return { alive: true }
+
+		return { alive: false, error: result.error || 'Content script not responding' }
+	}
+
+	/**
+	 * Ensure content script is available. If not, returns a user-friendly error message.
+	 * Call this before starting agent execution to fail fast with a clear message.
+	 */
+	async ensureContentScript(): Promise<string | null> {
+		const { alive, error } = await this.checkContentScriptAlive()
+		if (alive) return null
+
+		const url = await this.getCurrentUrl()
+		return (
+			`⚠️ Cannot connect to page "${url}".\n` +
+			`Reason: ${error}\n\n` +
+			`Please try one of these:\n` +
+			`  1. Refresh the target webpage (F5)\n` +
+			`  2. Re-open the target tab\n` +
+			`  3. Go to chrome://extensions and click reload button on Page Agent extension\n` +
+			`\nThe extension's content script must be injected into the page for automation to work.`
+		)
+	}
+
 	async getLastUpdateTime(): Promise<number> {
 		if (!this.currentTabId) throw new Error('tabsController not initialized.')
 		return sendMessage({
@@ -71,11 +122,30 @@ export class RemotePageController {
 				footer: '',
 			}
 		} else {
-			browserState = await sendMessage({
+			const rawResult = await sendMessage({
 				type: 'PAGE_CONTROL',
 				action: 'get_browser_state',
 				targetTabId: this.currentTabId,
 			})
+
+			// Defense: if content script is not connected, return a clear error state instead of broken data
+			if (!rawResult || rawResult.success === false || typeof rawResult.content !== 'string') {
+				const errMsg =
+					rawResult?.error && isContentScriptNotFoundError(rawResult.error)
+						? `CONTENT_SCRIPT_DISCONNECTED:${rawResult.error}`
+						: rawResult?.error || 'Invalid browser state response'
+				console.warn(PREFIX, `getBrowserState failed: ${errMsg}`)
+
+				browserState = {
+					url: currentUrl,
+					title: currentTitle,
+					header: '',
+					content: `⚠️ Cannot read page content. The extension's content script is not running on this page.\n\nError: ${errMsg}\n\nPlease refresh the page (F5) to re-inject the content script, then retry.`,
+					footer: '',
+				}
+			} else {
+				browserState = rawResult as BrowserState
+			}
 		}
 
 		const sum = await this.tabsController.summarizeTabs()
@@ -137,6 +207,10 @@ export class RemotePageController {
 		return this.remoteCallDomAction('execute_javascript', args)
 	}
 
+	async extractTable(...args: any[]): Promise<DomActionReturn> {
+		return this.remoteCallDomAction('extract_table', args)
+	}
+
 	/** @note Managed by content script via storage polling. */
 	async showMask(): Promise<void> {}
 	/** @note Managed by content script via storage polling. */
@@ -157,12 +231,36 @@ export class RemotePageController {
 			}
 		}
 
-		return sendMessage({
+		const result = await sendMessage({
 			type: 'PAGE_CONTROL',
 			action: action,
 			targetTabId: this.currentTabId!,
 			payload,
 		})
+
+		// Normalize error responses into consistent DomActionReturn format
+		if (!result) {
+			return {
+				success: false,
+				message: `❌ No response from page for action "${action}". The content script may not be running.`,
+			}
+		}
+
+		if (result.success === false) {
+			const errorMsg = result.error || 'Unknown error'
+			if (isContentScriptNotFoundError(errorMsg)) {
+				return {
+					success: false,
+					message: `❌ Content script not responding. Please refresh the page (F5) and try again. (${errorMsg})`,
+				}
+			}
+			return {
+				success: false,
+				message: `❌ ${errorMsg}`,
+			}
+		}
+
+		return result as DomActionReturn
 	}
 }
 

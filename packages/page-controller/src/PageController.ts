@@ -136,6 +136,21 @@ export class PageController extends EventTarget {
 
 		const content = this.simplifiedHTML
 
+		// Build table metadata info for agent awareness
+		let tableInfo = ''
+		const tables = document.querySelectorAll('table')
+		if (tables.length > 0) {
+			const tableDetails = Array.from(tables).map((t, i) => {
+				const rows = t.querySelectorAll(':scope > tbody > tr, :scope > tr').length
+				const headerCells = t.querySelectorAll('tr:first-child th, tr:first-child td')
+				const cols = headerCells.length
+				const captionEl = t.caption || t.querySelector('caption')
+				const caption = captionEl?.textContent?.trim() || ''
+				return `  [${i}] ${rows} rows × ${cols} cols${caption ? ` (${caption})` : ''}`
+			})
+			tableInfo = `\n\n📊 Tables detected: ${tables.length}\n${tableDetails.join('\n')}`
+		}
+
 		// Build header: page info + scroll position hint
 		const titleLine = `Current Page: [${title}](${url})`
 
@@ -161,7 +176,7 @@ export class PageController extends EventTarget {
 				? `... ${pi.pixels_below} pixels below (${pi.pages_below.toFixed(1)} pages) - scroll to see more ...`
 				: '[End of page]'
 
-		return { url, title, header, content, footer }
+		return { url, title, header, content: content + tableInfo, footer }
 	}
 
 	// ======= DOM Tree Operations =======
@@ -371,6 +386,295 @@ export class PageController extends EventTarget {
 			return {
 				success: false,
 				message: `❌ Failed to scroll horizontally: ${error}`,
+			}
+		}
+	}
+
+	/**
+	 * Extract table(s) from the current page and convert to structured format.
+	 * Runs directly in content script context - no messaging overhead.
+	 */
+	async extractTable(options?: {
+		format?: 'markdown' | 'json' | 'csv'
+		tableIndex?: number
+		includeHeaders?: boolean
+		maxRows?: number
+		includeCaption?: boolean
+	}): Promise<ActionResult> {
+		try {
+			const format = options?.format ?? 'markdown'
+			const targetIndex = options?.tableIndex
+			const includeHeaders = options?.includeHeaders !== false
+			const maxRows = options?.maxRows
+			const includeCaption = options?.includeCaption !== false
+
+			const allTables = document.querySelectorAll('table')
+			const tablesToProcess =
+				targetIndex !== undefined
+					? allTables[targetIndex]
+						? [allTables[targetIndex]]
+						: []
+					: Array.from(allTables)
+
+			if (tablesToProcess.length === 0) {
+				return {
+					success: false,
+					message: JSON.stringify({
+						error:
+							'No table(s) found on page' +
+							(targetIndex !== undefined ? ' at index ' + targetIndex : ''),
+					}),
+				}
+			}
+
+			/**
+			 * Normalize cell text content by collapsing whitespace characters
+			 * (newlines, tabs, multiple spaces) that come from nested HTML elements.
+			 */
+			function normalizeCellText(cell: HTMLElement): string {
+				return (cell.textContent ?? '')
+					.replace(/[\r\n\t]+/g, ' ') // collapse newlines/tabs to single space
+					.replace(/\s{2,}/g, ' ') // collapse multiple spaces
+					.trim()
+			}
+
+			/**
+			 * Parse HTML table into a 2D string matrix, correctly handling
+			 * colspan and rowspan merged cells, including tfoot rows.
+			 */
+			function parseTableToMatrix(table: HTMLTableElement): string[][] {
+				const matrix: (string | null)[][] = []
+				const rowSpanCount: number[] = []
+
+				const allRows = table.querySelectorAll(
+					':scope > thead > tr, :scope > tbody > tr, :scope > tfoot > tr, :scope > tr'
+				)
+
+				for (const tr of Array.from(allRows)) {
+					const rowIdx = matrix.length
+					if (!matrix[rowIdx]) matrix[rowIdx] = []
+					const row = matrix[rowIdx]
+
+					let colIdx = 0
+					// Advance past columns occupied by rowspans from above
+					while (rowSpanCount[colIdx] > 0) {
+						row.push('__ROWSPAN__')
+						rowSpanCount[colIdx]--
+						colIdx++
+					}
+
+					const cells = tr.querySelectorAll('td, th')
+					for (const cell of Array.from(cells)) {
+						// Skip columns still occupied by rowspans
+						while (rowSpanCount[colIdx] > 0) {
+							row.push('__ROWSPAN__')
+							rowSpanCount[colIdx]--
+							colIdx++
+						}
+
+						const text = normalizeCellText(cell as HTMLElement)
+						const colspan = parseInt(cell.getAttribute('colspan') || '1', 10)
+						const rowspan = parseInt(cell.getAttribute('rowspan') || '1', 10)
+
+						// Fill current cell and colspan duplicates
+						for (let c = 0; c < colspan; c++) {
+							row[colIdx + c] = c === 0 ? text : '__COLSPAN__'
+						}
+
+						// Register rowspan for cells below
+						if (rowspan > 1) {
+							for (let c = 0; c < colspan; c++) {
+								rowSpanCount[colIdx + c] = (rowSpanCount[colIdx + c] || 0) + (rowspan - 1)
+							}
+						}
+
+						colIdx += colspan
+					}
+				}
+
+				// Clean up placeholders → plain string[][]
+				return matrix.map((row) =>
+					row.map((cell) => (cell === '__ROWSPAN__' || cell === '__COLSPAN__' ? '' : (cell ?? '')))
+				)
+			}
+
+			const results: any[] = []
+
+			tablesToProcess.forEach((table, idx) => {
+				const actualIndex = targetIndex !== undefined ? targetIndex : idx
+
+				let caption = ''
+				if (includeCaption) {
+					const captionEl = table.caption || table.querySelector('caption')
+					if (captionEl) caption = captionEl.textContent.trim()
+				}
+
+				// Matrix-based parsing with colspan/rowspan + tfoot support
+				const rawMatrix = parseTableToMatrix(table)
+				if (rawMatrix.length === 0) return
+
+				// Collect all row elements for header mapping
+				const allRowEls = table.querySelectorAll(
+					':scope > thead > tr, :scope > tbody > tr, :scope > tfoot > tr, :scope > tr'
+				)
+
+				// Separate headers from data
+				const headers: string[][] = []
+				let dataStartRow = 0
+
+				if (includeHeaders) {
+					const thead = table.querySelector('thead')
+					if (thead) {
+						const theadRows = thead.querySelectorAll('tr')
+						dataStartRow = theadRows.length
+						for (const tr of Array.from(theadRows)) {
+							const rowIdx = Array.from(allRowEls).indexOf(tr)
+							if (rowIdx >= 0 && rowIdx < rawMatrix.length) {
+								headers.push(rawMatrix[rowIdx])
+							}
+						}
+					} else {
+						// Fallback: first row if it contains th elements
+						const firstRow = rawMatrix[0]
+						const firstTr = table.querySelector('tr')
+						if (firstTr && firstTr.querySelectorAll('th').length > 0) {
+							headers.push(firstRow)
+							dataStartRow = 1
+						}
+					}
+				}
+
+				// Collect data rows (including tfoot as data rows)
+				const tfoot = table.querySelector('tfoot')
+				const tfootRowCount = tfoot ? tfoot.querySelectorAll('tr').length : 0
+				const dataRows: string[][] = []
+				const maxRowsVal = maxRows ?? Infinity
+				const dataEndRow = tfoot ? rawMatrix.length - tfootRowCount : rawMatrix.length
+
+				for (let r = dataStartRow; r < dataEndRow; r++) {
+					if (dataRows.length >= maxRowsVal) break
+					if (rawMatrix[r].some((cell) => cell.length > 0)) {
+						dataRows.push(rawMatrix[r])
+					}
+				}
+
+				// Append tfoot rows as data (they contain totals/summaries)
+				if (tfoot && includeHeaders) {
+					const tfootStartRow = rawMatrix.length - tfootRowCount
+					for (let r = tfootStartRow; r < rawMatrix.length; r++) {
+						if (dataRows.length >= maxRowsVal) break
+						if (rawMatrix[r].some((cell) => cell.length > 0)) {
+							dataRows.push(rawMatrix[r])
+						}
+					}
+				}
+
+				results.push({
+					index: actualIndex,
+					caption: caption || undefined,
+					headers,
+					data: dataRows,
+					rowCount: dataRows.length,
+					colCount: dataRows[0]?.length || headers[0]?.length || 0,
+				})
+			})
+
+			const parsed = { tableCount: results.length, tables: results }
+
+			// Format output based on requested format
+			if (format === 'json') {
+				const metadata = {
+					sourceUrl: window.location.href,
+					pageTitle: document.title,
+					extractedAt: new Date().toISOString(),
+					totalTables: parsed.tableCount,
+				}
+				return {
+					success: true,
+					message: `✅ Extracted ${parsed.tableCount} table(s):\n\`\`\`json\n${JSON.stringify({ metadata, tables: parsed.tables }, null, 2)}\n\`\`\``,
+				}
+			}
+
+			if (format === 'csv') {
+				const BOM = '\uFEFF' // UTF-8 BOM for Excel compatibility
+				let csv = BOM
+				parsed.tables.forEach((table: any) => {
+					if (csv.length > BOM.length) csv += '\n' // Separate multiple tables
+					if (table.caption) csv += `# ${table.caption}\n`
+
+					// Merge multi-row headers for CSV
+					let finalHeaders = table.headers?.[0] || []
+					if (table.headers?.length > 1) {
+						const base = [...finalHeaders]
+						for (let r = 1; r < table.headers.length; r++) {
+							for (let c = 0; c < base.length; c++) {
+								const val = table.headers[r][c]?.trim()
+								if (val && val !== '') base[c] = (base[c] ? base[c] + ' - ' : '') + val
+							}
+						}
+						finalHeaders = base
+					}
+
+					if (finalHeaders.length > 0) {
+						csv += finalHeaders.map((v) => `"${(v || '').replace(/"/g, '""')}"`).join(',') + '\n'
+					}
+					table.data.forEach((row: string[]) => {
+						csv += row.map((v) => `"${(v || '').replace(/"/g, '""')}"`).join(',') + '\n'
+					})
+				})
+				return {
+					success: true,
+					message: `✅ Extracted ${parsed.tableCount} table(s):\n\n${csv.trimEnd()}`,
+				}
+			}
+
+			// Default: Markdown format with multi-row header merge
+			let md = ''
+			parsed.tables.forEach((table: any) => {
+				if (table.caption) md += `### ${table.caption}\n\n`
+
+				// Handle multi-row headers: merge into single header row
+				let finalHeaders: string[]
+				if (table.headers?.length > 1) {
+					const baseHeader = [...(table.headers[0] || [])]
+					for (let r = 1; r < table.headers.length; r++) {
+						for (let c = 0; c < baseHeader.length; c++) {
+							const val = table.headers[r][c]?.trim()
+							if (val && val !== '') {
+								baseHeader[c] = (baseHeader[c] ? baseHeader[c] + ' - ' : '') + val
+							}
+						}
+					}
+					finalHeaders = baseHeader
+				} else {
+					finalHeaders = table.headers?.[0] || []
+				}
+
+				const colCount = Math.max(finalHeaders.length, table.data[0]?.length || 0)
+				if (colCount === 0) return
+
+				// Write merged header row
+				while (finalHeaders.length < colCount) finalHeaders.push('')
+				md += '| ' + finalHeaders.join(' | ') + ' |\n'
+				md += '| ' + Array(colCount).fill('---').join(' | ') + ' |\n'
+
+				// Write data rows
+				table.data.forEach((row: string[]) => {
+					while (row.length < colCount) row.push('')
+					md += '| ' + row.join(' | ') + ' |\n'
+				})
+				md += '\n'
+			})
+
+			const totalRows = parsed.tables.reduce((sum: number, t: any) => sum + t.rowCount, 0)
+			return {
+				success: true,
+				message: `✅ Successfully extracted ${parsed.tableCount} table(s) with ${totalRows} total rows:\n\n${md.trim()}`,
+			}
+		} catch (error) {
+			return {
+				success: false,
+				message: JSON.stringify({ error: `Error extracting table: ${error}` }),
 			}
 		}
 	}

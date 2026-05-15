@@ -1,5 +1,12 @@
-import { ChevronDown, ChevronUp, FileSpreadsheet, FileText, Table2 } from 'lucide-react'
-import { useState } from 'react'
+import {
+	ArrowUpDown,
+	ChevronDown,
+	ChevronUp,
+	FileSpreadsheet,
+	FileText,
+	Table2,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
 
 import type { DataTable } from '@/lib/csv-export'
 import { exportToCsv } from '@/lib/csv-export'
@@ -12,16 +19,48 @@ interface DataTableViewProps {
 	task?: string
 }
 
+interface SortState {
+	columnKey: string | null
+	direction: 'asc' | 'desc'
+}
+
 /**
- * Renders a structured data table with Excel/CSV export capability.
+ * Renders a structured data table with sort, Excel/CSV export capability.
  * Displays in a collapsible card within the ResultCard area.
  */
 export function DataTableView({ data, task }: DataTableViewProps) {
 	const [expanded, setExpanded] = useState(true)
 	const [exporting, setExporting] = useState(false)
+	const [sort, setSort] = useState<SortState>({ columnKey: null, direction: 'asc' })
 
 	const rowCount = data.rows.length
 	const colCount = data.headers.length
+
+	// Memoized sorted rows (numeric + locale-aware)
+	const sortedRows = useMemo(() => {
+		if (!sort.columnKey) return data.rows
+		return [...data.rows].sort((a, b) => {
+			const aVal = a[sort.columnKey!] ?? ''
+			const bVal = b[sort.columnKey!] ?? ''
+
+			// Try numeric comparison first (strip non-numeric chars)
+			const aNum = parseFloat(aVal.replace(/[^-0-9.]/g, ''))
+			const bNum = parseFloat(bVal.replace(/[^-0-9.]/g, ''))
+			if (!isNaN(aNum) && !isNaN(bNum)) {
+				return sort.direction === 'asc' ? aNum - bNum : bNum - aNum
+			}
+			// Fallback to string comparison (Chinese-aware)
+			const cmp = aVal.localeCompare(bVal, 'zh-CN', { numeric: true })
+			return sort.direction === 'asc' ? cmp : -cmp
+		})
+	}, [data.rows, sort])
+
+	const handleSort = (header: string) => {
+		setSort((prev) => ({
+			columnKey: header,
+			direction: prev.columnKey === header && prev.direction === 'asc' ? 'desc' : 'asc',
+		}))
+	}
 
 	const handleExportCsv = async () => {
 		setExporting(true)
@@ -29,7 +68,7 @@ export function DataTableView({ data, task }: DataTableViewProps) {
 			const filename = task
 				? `page-agent-${task.slice(0, 30).replace(/[^a-zA-Z0-9\u4e00-\u9fff]+/g, '-')}.csv`
 				: undefined
-			exportToCsv(data, filename)
+			exportToCsv(data, filename) // Always exports original unsorted data
 		} finally {
 			setExporting(false)
 		}
@@ -41,7 +80,7 @@ export function DataTableView({ data, task }: DataTableViewProps) {
 			const filename = task
 				? `page-agent-${task.slice(0, 30).replace(/[^a-zA-Z0-9\u4e00-\u9fff]+/g, '-')}.xlsx`
 				: undefined
-			exportToExcel(data, filename)
+			exportToExcel(data, filename) // Always exports original unsorted data
 		} finally {
 			setExporting(false)
 		}
@@ -60,6 +99,21 @@ export function DataTableView({ data, task }: DataTableViewProps) {
 					<span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
 						{rowCount} 行 x {colCount} 列
 					</span>
+					{sort.columnKey && (
+						<span className="text-[9px] text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded flex items-center gap-1">
+							按 "{sort.columnKey}" {sort.direction === 'asc' ? '↑' : '↓'}
+							<button
+								type="button"
+								className="ml-0.5 hover:text-red-400 leading-none"
+								onClick={(e) => {
+									e.stopPropagation()
+									setSort({ columnKey: null, direction: 'asc' })
+								}}
+							>
+								✕
+							</button>
+						</span>
+					)}
 				</div>
 
 				<div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
@@ -106,17 +160,26 @@ export function DataTableView({ data, task }: DataTableViewProps) {
 								{data.headers.map((header) => (
 									<th
 										key={header}
-										className="px-2 py-1.5 text-left font-semibold text-foreground/80 whitespace-nowrap border-b border-blue-500/20"
-										title={header}
+										className="px-2 py-1.5 text-left font-semibold text-foreground/80 whitespace-nowrap border-b border-blue-500/20 cursor-pointer hover:bg-blue-500/15 transition-colors select-none"
+										title={`点击排序: ${header}`}
+										onClick={(e) => {
+											e.stopPropagation()
+											handleSort(header)
+										}}
 									>
-										<span className="truncate block max-w-[200px]">{header}</span>
+										<span className="truncate block max-w-[200px] inline-flex items-center gap-1">
+											{header}
+											<ArrowUpDown
+												className={`size-3 opacity-40 hover:opacity-100 ${sort.columnKey === header ? '!opacity-100 text-blue-400' : ''}`}
+											/>
+										</span>
 									</th>
 								))}
-								<th className="w-8 px-1 border-b border-blue-500/20" /> {/* Spacer */}
+								<th className="w-8 px-1 border-b border-blue-500/20" />
 							</tr>
 						</thead>
 						<tbody>
-							{data.rows.map((row, idx) => (
+							{sortedRows.map((row, idx) => (
 								<tr key={idx} className={idx % 2 === 0 ? 'bg-transparent' : 'bg-muted/30'}>
 									{data.headers.map((header) => (
 										<td
@@ -128,7 +191,7 @@ export function DataTableView({ data, task }: DataTableViewProps) {
 											</span>
 										</td>
 									))}
-									<td className="w-8 px-1" /> {/* Spacer */}
+									<td className="w-8 px-1" />
 								</tr>
 							))}
 						</tbody>

@@ -1,10 +1,13 @@
-import { AlertTriangle, History, Send, Settings, Square } from 'lucide-react'
+import { AlertTriangle, Download, History, LayoutGrid, Send, Settings, Square } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ConfigPanel } from '@/components/ConfigPanel'
 import { ConversationSelector } from '@/components/ConversationSelector'
 import { HistoryDetail } from '@/components/HistoryDetail'
 import { HistoryList } from '@/components/HistoryList'
+import { SessionExportButton } from '@/components/SessionExportButton'
+import { TemplateList } from '@/components/TemplateList'
+import { TemplateManager } from '@/components/TemplateManager'
 import { ActivityCard, ChatTurnCard, EventCard } from '@/components/cards'
 import { EmptyState, Logo, MotionOverlay, StatusDot } from '@/components/misc'
 import { Button } from '@/components/ui/button'
@@ -15,6 +18,7 @@ import {
 	InputGroupTextarea,
 } from '@/components/ui/input-group'
 import { saveSession } from '@/lib/db'
+import { fromConversation } from '@/lib/session-export'
 
 import { useAgent } from '../../agent/useAgent'
 
@@ -23,6 +27,7 @@ type View =
 	| { name: 'config' }
 	| { name: 'history' }
 	| { name: 'history-detail'; sessionId: string }
+	| { name: 'templates' }
 
 /** Extract domain from a URL string for page change detection */
 function extractDomain(url: string): string {
@@ -165,6 +170,10 @@ export default function App() {
 		)
 	}
 
+	if (view.name === 'templates') {
+		return <TemplateManager onBack={() => setView({ name: 'chat' })} />
+	}
+
 	// --- Chat view ---
 
 	const isRunning = status === 'running'
@@ -186,6 +195,23 @@ export default function App() {
 					/>
 				</div>
 				<div className="flex items-center gap-1 shrink-0">
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						onClick={() => setView({ name: 'templates' })}
+						className="cursor-pointer"
+						aria-label="模板管理"
+						title="模板管理"
+					>
+						<LayoutGrid className="size-3.5" />
+					</Button>
+					{hasConversationHistory && conversation && (
+						<SessionExportButton
+							data={fromConversation(conversation)}
+							trigger={<Download className="size-3.5" />}
+							triggerClassName="cursor-pointer p-1 hover:bg-muted rounded-sm transition-colors"
+						/>
+					)}
 					<StatusDot status={status} />
 					<Button
 						variant="ghost"
@@ -234,7 +260,11 @@ export default function App() {
 
 				{/* History area */}
 				<div ref={historyRef} className="flex-1 overflow-y-auto p-3 space-y-2">
-					{showEmptyState && <EmptyState />}
+					{showEmptyState && (
+						<EmptyState>
+							<TemplateList onSelect={runTask} disabled={isRunning} />
+						</EmptyState>
+					)}
 
 					{/* Historical Q&A turns (multi-turn) */}
 					{hasConversationHistory &&

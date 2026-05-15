@@ -88,8 +88,12 @@ export function MotionOverlay({ active }: { active: boolean }) {
 	)
 }
 
-// Empty state with logo and breathing glow
-export function EmptyState() {
+// Empty state with logo, breathing glow, and optional template list
+interface EmptyStateProps {
+	children?: React.ReactNode
+}
+
+export function EmptyState({ children }: EmptyStateProps) {
 	return (
 		<div className="flex flex-col items-center justify-center h-full gap-4 text-center px-6">
 			<div className="relative select-none pointer-events-none">
@@ -115,6 +119,7 @@ export function EmptyState() {
 					pauseDelay={3000}
 				/>
 			</div>
+			{children && <>{children}</>}
 		</div>
 	)
 }

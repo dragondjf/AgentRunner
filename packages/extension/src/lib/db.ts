@@ -2,14 +2,26 @@ import type { HistoricalEvent } from '@page-agent/core'
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
 
 const DB_NAME = 'page-agent-ext'
-const DB_VERSION = 2
+const DB_VERSION = 3
+
+// ── Template types ──
+
+export interface TemplateItem {
+	id: string
+	title: string
+	content: string
+	sortOrder: number
+	isBuiltin: boolean
+	isEnabled: boolean
+	createdAt: number
+}
 
 // ── Existing session record (unchanged) ──
 export interface SessionRecord {
 	id: string
 	task: string
 	history: HistoricalEvent[]
-	status: 'completed' | 'error'
+	status: 'completed' | 'error' | 'stopped' | 'interrupted'
 	createdAt: number
 	/** Foreign key: links to the conversation this turn belongs to */
 	conversationId?: string
@@ -46,11 +58,16 @@ interface PageAgentDB extends DBSchema {
 		value: ConversationRecord
 		indexes: { 'by-updated': number }
 	}
+	templates: {
+		key: string
+		value: TemplateItem
+		indexes: { 'by-order': number }
+	}
 }
 
 let dbPromise: Promise<IDBPDatabase<PageAgentDB>> | null = null
 
-function getDB() {
+export function getDB() {
 	if (!dbPromise) {
 		dbPromise = openDB<PageAgentDB>(DB_NAME, DB_VERSION, {
 			upgrade(db, oldVersion, _newVersion, transaction) {
@@ -71,6 +88,12 @@ function getDB() {
 					if (!sessStore.indexNames.contains('by-conversation')) {
 						sessStore.createIndex('by-conversation', 'conversationId')
 					}
+				}
+
+				// v3 → add templates store
+				if (oldVersion < 3) {
+					const tplStore = db.createObjectStore('templates', { keyPath: 'id' })
+					tplStore.createIndex('by-order', 'sortOrder')
 				}
 			},
 		})
@@ -103,6 +126,14 @@ export async function listSessions(): Promise<SessionRecord[]> {
 export async function getSession(id: string): Promise<SessionRecord | undefined> {
 	const db = await getDB()
 	return db.get('sessions', id)
+}
+
+/** Get all sessions for a given conversation, ordered by createdAt asc */
+export async function getSessionsByConversation(conversationId: string): Promise<SessionRecord[]> {
+	const db = await getDB()
+	const range = IDBKeyRange.only(conversationId)
+	const all = await db.getAllFromIndex('sessions', 'by-conversation', range)
+	return all.sort((a, b) => a.createdAt - b.createdAt)
 }
 
 export async function deleteSession(id: string): Promise<void> {
@@ -226,4 +257,150 @@ export async function appendTurn(
 
 	await db.put('conversations', conv)
 	return conv
+}
+
+// ── Templates API ──
+
+/** 5 built-in default templates */
+const BUILTIN_TEMPLATES: Omit<TemplateItem, 'id' | 'createdAt'>[] = [
+	{
+		title: '基础表格提取',
+		content: '把这个网页里的表格提取出来，转成 Markdown 表格。',
+		sortOrder: 1,
+		isBuiltin: true,
+		isEnabled: true,
+	},
+	{
+		title: '指定字段抓取',
+		content: '从这页产品信息中，帮我提取商品名称、价格、规格、用户评分，整理成表格。',
+		sortOrder: 2,
+		isBuiltin: true,
+		isEnabled: true,
+	},
+	{
+		title: '清单/列表转表格',
+		content: '网页上有一份多列清单，帮我转换成表格形式，每列对应一个字段。',
+		sortOrder: 3,
+		isBuiltin: true,
+		isEnabled: true,
+	},
+	{
+		title: '多页批量汇总',
+		content: '这个网站有搜索结果，每页结构都一样，帮我提取所有条目的标题和链接，汇总成一张表。',
+		sortOrder: 4,
+		isBuiltin: true,
+		isEnabled: true,
+	},
+	{
+		title: '提取后清洗标准化',
+		content: '提取表格后，把价格列的单位统一去掉，只保留数字，日期统一转成 YYYY-MM-DD 格式。',
+		sortOrder: 5,
+		isBuiltin: true,
+		isEnabled: true,
+	},
+]
+
+/** Seed builtin templates only when the store is empty (lazy init on first call) */
+async function ensureSeedTemplates(): Promise<void> {
+	const db = await getDB()
+	const count = await db.count('templates')
+	if (count > 0) return
+
+	const now = Date.now()
+	for (const tpl of BUILTIN_TEMPLATES) {
+		await db.put('templates', { ...tpl, id: crypto.randomUUID(), createdAt: now })
+	}
+}
+
+/** List all templates sorted by sortOrder asc */
+export async function listTemplates(): Promise<TemplateItem[]> {
+	await ensureSeedTemplates()
+	const db = await getDB()
+	const all = await db.getAllFromIndex('templates', 'by-order')
+	return all
+}
+
+/** List only enabled templates for homepage display */
+export async function listEnabledTemplates(): Promise<TemplateItem[]> {
+	return (await listTemplates()).filter((t) => t.isEnabled)
+}
+
+/** Get template by ID */
+export async function getTemplate(id: string): Promise<TemplateItem | undefined> {
+	await ensureSeedTemplates()
+	const db = await getDB()
+	return db.get('templates', id)
+}
+
+/** Create a new custom template. sortOrder is auto-assigned as max+10. */
+export async function createTemplate(
+	data: Pick<TemplateItem, 'title' | 'content'>
+): Promise<TemplateItem> {
+	await ensureSeedTemplates()
+	const db = await getDB()
+	const all = await db.getAll('templates')
+	const maxOrder = all.reduce((m, t) => Math.max(m, t.sortOrder), 0)
+	const now = Date.now()
+	const record: TemplateItem = {
+		id: crypto.randomUUID(),
+		title: data.title,
+		content: data.content,
+		sortOrder: maxOrder + 10,
+		isBuiltin: false,
+		isEnabled: true,
+		createdAt: now,
+	}
+	await db.put('templates', record)
+	return record
+}
+
+/** Update an existing template (full replace except id/createdAt/isBuiltin) */
+export async function updateTemplate(
+	id: string,
+	partial: Partial<Pick<TemplateItem, 'title' | 'content' | 'sortOrder' | 'isEnabled'>>
+): Promise<TemplateItem | undefined> {
+	const db = await getDB()
+	const existing = await db.get('templates', id)
+	if (!existing) return undefined
+	const updated: TemplateItem = { ...existing, ...partial }
+	await db.put('templates', updated)
+	return updated
+}
+
+/** Delete a custom template. Builtin templates cannot be deleted. */
+export async function deleteTemplate(id: string): Promise<boolean> {
+	const db = await getDB()
+	const existing = await db.get('templates', id)
+	if (!existing || existing.isBuiltin) return false
+	await db.delete('templates', id)
+	return true
+}
+
+/**
+ * Reorder templates by swapping sortOrder values of adjacent items.
+ * @param id - Template to move
+ * @param direction - 'up' (decrease sortOrder) or 'down' (increase sortOrder)
+ * @returns Updated list after reorder, or null if move not possible
+ */
+export async function reorderTemplate(
+	id: string,
+	direction: 'up' | 'down'
+): Promise<TemplateItem[] | null> {
+	const db = await getDB()
+	const all = await listTemplates()
+	const idx = all.findIndex((t) => t.id === id)
+	if (idx < 0) return null
+
+	const swapIdx = direction === 'up' ? idx - 1 : idx + 1
+	if (swapIdx < 0 || swapIdx >= all.length) return null
+
+	// Swap sortOrder values
+	const tmp = all[idx].sortOrder
+	all[idx].sortOrder = all[swapIdx].sortOrder
+	all[swapIdx].sortOrder = tmp
+
+	await db.put('templates', all[idx])
+	await db.put('templates', all[swapIdx])
+
+	return all.sort((a, b) => a.sortOrder - b.sortOrder)
 }

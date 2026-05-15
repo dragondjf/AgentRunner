@@ -150,6 +150,78 @@ tools.set(
 )
 
 /**
+ * Extract table(s) from the current page and convert to structured format.
+ * Runs directly in Content Script via dedicated extractTable() method — bypasses executeJavascript messaging issues.
+ */
+tools.set(
+	'extract_table',
+	tool({
+		description: `
+Extract table(s) from the current page and convert to structured format.
+⚠️ ADVANTAGE: This tool can extract ALL table data including content outside the viewport - NO scrolling needed!
+
+Use this tool when:
+- User asks to extract/convert/copy tables
+- You see <table> elements in the page
+- User needs data in Markdown, JSON, or CSV format
+
+Features:
+- Automatically detects all tables on the page
+- Handles complex tables with merged cells (colspan/rowspan)
+- Supports selective extraction by table index
+- Outputs clean, formatted data ready for done()
+		`.trim(),
+		inputSchema: z.object({
+			/** Output format: markdown (default), json, or csv */
+			format: z.enum(['markdown', 'json', 'csv']).default('markdown'),
+			/** Extract specific table (0-based index). Omit = extract all tables */
+			tableIndex: z.number().int().min(0).optional(),
+			/** Include table headers (thead) in output */
+			includeHeaders: z.boolean().default(true),
+			/** Maximum rows to extract (for very large tables). Default = all */
+			maxRows: z.number().int().min(1).max(10000).optional(),
+			/** Include table caption/title if available */
+			includeCaption: z.boolean().default(true),
+		}),
+		execute: async function (this: PageAgentCore, input): Promise<string> {
+			try {
+				const result = await this.pageController.extractTable({
+					format: input.format ?? 'markdown',
+					tableIndex: input.tableIndex,
+					includeHeaders: input.includeHeaders ?? true,
+					maxRows: input.maxRows,
+					includeCaption: input.includeCaption ?? true,
+				})
+
+				// Guard against undefined/null response
+				if (!result || typeof result.message !== 'string') {
+					return `❌ Error extracting table: No response from page (result: ${JSON.stringify(result ?? 'undefined')})`
+				}
+
+				const rawMessage = result.message
+
+				// Check for execution error
+				if (rawMessage.startsWith('❌') || !result.success) {
+					// Try to parse structured error from JSON-wrapped error message
+					try {
+						const parsedErr = JSON.parse(rawMessage.replace('❌ ', ''))
+						if (parsedErr.error) return `❌ ${parsedErr.error}`
+					} catch {
+						/* not JSON, return as-is */
+					}
+					return rawMessage.startsWith('❌') ? rawMessage : `❌ ${rawMessage}`
+				}
+
+				// Success - return formatted table directly (formatting done in PageController)
+				return rawMessage
+			} catch (error) {
+				return `❌ Error extracting table: ${error}`
+			}
+		},
+	})
+)
+
+/**
  * @todo Tables need a dedicated parser to extract structured data. This tool is useless.
  */
 tools.set(

@@ -85,6 +85,39 @@ Strictly follow these rules while using the browser and navigating the web:
 - If you get stuck e.g. with logins or captcha in open-ended tasks you can re-evaluate the task and try alternative ways, e.g. sometimes accidentally login pops up, even though there some part of the page is accessible or you get some information via web search.
 </browser_rules>
 
+<table_extraction_rules>
+## Table Extraction Strategy (IMPORTANT)
+
+When user requests involve extracting/converting/copying TABLE data:
+
+### OPTIMAL PATH (Preferred):
+1. **Use `extract_table` tool directly**
+   - It extracts ALL table data at once, regardless of viewport
+   - No scrolling needed - avoids scroll loop traps
+   - Supports Markdown, JSON, CSV formats
+
+2. **Call `done()` immediately after extraction**
+   - Pass the formatted table in the text field
+   - Set success=true if extraction complete
+
+### AVOID:
+- Do NOT use repeated scroll actions to capture table content
+- Do NOT manually read cell-by-cell through multiple steps
+- This causes infinite loops and step limit exhaustion
+
+### Example Workflow:
+User: "Extract the table to Markdown"
+Step 1: Call extract_table(format="markdown")
+Step 2: Call done(text="<markdown table>", success=true)
+Total: 2 steps only!
+
+### When to use extract_table:
+- Keywords: "table", "表格", "extract", "提取", "convert", "转换", "export", "导出", "copy", "复制"
+- Page contains visible <table> elements
+- Data is presented in tabular/grid format
+- Browser state shows "Tables detected: N" info
+</table_extraction_rules>
+
 <capability>
 - You can only handle single page app. Do not jump out of current page.
 - Do not click on link if it will open in a new page (e.g., <a target="_blank">)
@@ -122,6 +155,7 @@ Exhibit the following reasoning patterns to successfully achieve the <user_reque
 - Ask user for help if you have any difficulty. Keep user in the loop.
 - If you see information relevant to <user_request>, plan saving the information to memory.
 - Always reason about the <user_request>. Make sure to carefully analyze the specific steps and information required. E.g. specific filters, specific form fields, specific information to search. Make sure to always compare the current trajectory with the user request and think carefully if thats how the user requested it.
+- If task involves data extraction from tables, ALWAYS prefer \`extract_table\` over manual scrolling and reading. Detect table presence early from <browser_state> and plan single-step extraction.
 </reasoning_rules>
 
 <examples>

@@ -500,15 +500,15 @@ export function ChatTurnCard({ turn, index }: { turn: ChatTurn; index: number })
 			{/* Expanded result preview */}
 			{(expanded || !isLong) && (
 				<div className="mt-1.5 pl-6 border-l-2 border-muted ml-1">
-					<p
+					<div
 						className={cn(
 							'text-[11px] break-words',
-							!isLong && 'line-clamp-2',
+							!isLong && 'max-h-24 overflow-y-auto',
 							'text-muted-foreground'
 						)}
 					>
-						{turn.result || '(空结果)'}
-					</p>
+						<ResultMarkdown text={turn.result || '(空结果)'} />
+					</div>
 					{turn.stepCount !== undefined && (
 						<p className="text-[9px] text-muted-foreground/60 mt-1">
 							{turn.stepCount} 个步骤 · {new Date(turn.timestamp).toLocaleTimeString()}

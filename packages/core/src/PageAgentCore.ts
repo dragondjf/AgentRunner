@@ -509,6 +509,38 @@ export class PageAgentCore extends EventTarget {
 	 * @todo console error
 	 */
 	async #handleObservations(step: number): Promise<void> {
+		// Scroll loop detection - detect when agent is stuck in scroll cycles
+		const SCROLL_LOOP_THRESHOLD = 6
+		const recentActions = this.history
+			.filter((e) => e.type === 'step')
+			.slice(-SCROLL_LOOP_THRESHOLD)
+
+		const scrollActionCount = recentActions.filter((e) =>
+			['scroll', 'scroll_horizontally'].includes(e.action.name)
+		).length
+
+		if (scrollActionCount >= SCROLL_LOOP_THRESHOLD) {
+			const pageContent = this.#states.browserState?.content || ''
+			const hasTable =
+				pageContent.includes('<table>') ||
+				pageContent.includes('</table>') ||
+				pageContent.toLowerCase().includes('<table')
+
+			if (hasTable) {
+				this.pushObservation(
+					`🔄 DETECTED SCROLL LOOP: You've been scrolling for ${scrollActionCount} consecutive steps. ` +
+						`The page contains table(s). ` +
+						`💡 RECOMMENDATION: Use the \`extract_table\` tool instead! It can extract ALL table data at once without scrolling. ` +
+						`Example: { "action": { "extract_table": { "format": "markdown" } } }`
+				)
+			} else {
+				this.pushObservation(
+					`⚠️ You've repeated scroll actions ${scrollActionCount} times. ` +
+						`Consider alternative approaches: use execute_javascript, navigate to a different page, or call done() with partial results.`
+				)
+			}
+		}
+
 		// Accumulated wait time warning
 		if (this.#states.totalWaitTime >= 3) {
 			this.pushObservation(
