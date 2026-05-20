@@ -116,6 +116,7 @@ export function initPageController() {
 			case 'scroll_horizontally':
 			case 'execute_javascript':
 			case 'extract_table':
+			case 'probe_element':
 				pc[methodName](...(payload || []))
 					.then((result: any) => {
 						try {
@@ -186,6 +187,8 @@ function getMethodName(action: string): string {
 			return 'executeJavascript' as const
 		case 'extract_table':
 			return 'extractTable' as const
+		case 'probe_element':
+			return 'probeElement' as const
 
 		default:
 			return action

@@ -59,6 +59,8 @@ export interface UseAgentResult {
 	configure: (config: ExtConfig) => Promise<void>
 	newChat: () => Promise<ConversationRecord>
 	restoreConversation: (conv: ConversationRecord) => void
+	/** Append a probe/quick-extract result as a chat turn in the current conversation */
+	appendProbeTurn: (task: string, markdown: string) => Promise<void>
 }
 
 /**
@@ -377,6 +379,32 @@ export function useAgent(): UseAgentResult {
 		setHistory([])
 	}, [])
 
+	/** Append a probe result as a chat turn (auto-creates conversation if needed) */
+	const appendProbeTurn = useCallback(
+		async (task: string, markdown: string) => {
+			let conv = conversation
+			if (!conv) {
+				conv = await createConversation('新对话')
+				setConversation(conv)
+				setChatTurns([])
+			}
+
+			const newTurn: Omit<ChatTurn, 'id'> = {
+				task,
+				result: markdown,
+				success: true,
+				timestamp: Date.now(),
+			}
+
+			const updated = await appendTurn(conv.id, newTurn)
+			if (updated) {
+				setConversation({ ...updated })
+				setChatTurns([...updated.turns])
+			}
+		},
+		[conversation]
+	)
+
 	return {
 		status,
 		history,
@@ -390,5 +418,6 @@ export function useAgent(): UseAgentResult {
 		configure,
 		newChat,
 		restoreConversation,
+		appendProbeTurn,
 	}
 }

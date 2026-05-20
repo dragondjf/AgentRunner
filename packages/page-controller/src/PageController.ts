@@ -803,6 +803,68 @@ export class PageController extends EventTarget {
 		}
 	}
 
+	// ======= Smart Probe Operations =======
+
+	/**
+	 * Enter element picking mode (like DevTools F12 inspector).
+	 * User hovers/clicks an element on the page, then extract its content as Markdown.
+	 * Returns ActionResult with ProbeResult serialized as JSON in the message field.
+	 */
+	async probeElement(options?: {
+		maxDepth?: number
+		includeHidden?: boolean
+		maxTextLength?: number
+		format?: 'markdown' | 'json' | 'html'
+	}): Promise<ActionResult> {
+		try {
+			const { ElementPicker } = await import('./picker/ElementPicker')
+			const { extractContentAsMarkdown } = await import('./picker/contentExtractor')
+
+			// 1. Start picker - waits for user to click an element
+			const picker = new ElementPicker()
+			const pickedElement = await picker.pick()
+
+			// 2. Find the actual DOM element from XPath
+			const element = this.findElementByXPath(pickedElement.xpath)
+			if (!element) {
+				return {
+					success: false,
+					message: JSON.stringify({
+						error: 'Element not found in DOM',
+						xpath: pickedElement.xpath,
+						elementDescription: pickedElement.description,
+					}),
+				}
+			}
+
+			// 3. Extract content as Markdown
+			const probeResult = extractContentAsMarkdown(element as HTMLElement, options)
+			return {
+				success: probeResult.success,
+				message: JSON.stringify(probeResult),
+			}
+		} catch (error) {
+			return {
+				success: false,
+				message: `❌ Probe failed: ${error instanceof Error ? error.message : String(error)}`,
+			}
+		}
+	}
+
+	/**
+	 * Find DOM element by XPath selector.
+	 */
+	private findElementByXPath(xpath: string): Element | null {
+		const result = document.evaluate(
+			xpath,
+			document,
+			null,
+			XPathResult.FIRST_ORDERED_NODE_TYPE,
+			null
+		)
+		return result.singleNodeValue as Element | null
+	}
+
 	/**
 	 * Execute arbitrary JavaScript on the page
 	 */

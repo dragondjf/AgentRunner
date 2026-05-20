@@ -5,12 +5,13 @@ import {
 	Globe,
 	History,
 	LayoutGrid,
+	MousePointer2,
 	Send,
 	Settings,
 	Square,
 	Table2,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ConfigPanel } from '@/components/ConfigPanel'
 import { ConversationSelector } from '@/components/ConversationSelector'
@@ -19,6 +20,7 @@ import { HistoryDetail } from '@/components/HistoryDetail'
 import { HistoryList } from '@/components/HistoryList'
 import { QuickExtractButton } from '@/components/QuickExtractButton'
 import { SessionExportButton } from '@/components/SessionExportButton'
+import { SmartProbeButton } from '@/components/SmartProbeButton'
 import { TemplateList } from '@/components/TemplateList'
 import { TemplateManager } from '@/components/TemplateManager'
 import { ActivityCard, ChatTurnCard, EventCard } from '@/components/cards'
@@ -34,7 +36,10 @@ import { parseAgentResultAll } from '@/lib/data-parser'
 import { saveSession } from '@/lib/db'
 import { ResultMarkdown } from '@/lib/md-renderer'
 import { type SessionExportData, fromConversation } from '@/lib/session-export'
+import { cn } from '@/lib/utils'
 
+import { RemotePageController } from '../../agent/RemotePageController'
+import { TabsController } from '../../agent/TabsController'
 import { useAgent } from '../../agent/useAgent'
 
 type View =
@@ -77,6 +82,48 @@ function renderQuickExtractResult(result: string) {
 	)
 }
 
+/** Render a single quick-extract card (used in merged timeline) */
+function renderQuickExtractCard(turn: QuickExtractTurn) {
+	const isSuccess = !!turn.result
+	const isError = !!turn.error
+	return (
+		<div key={turn.id} className="rounded-lg border border-border/50 bg-card overflow-hidden">
+			<div className="flex items-center gap-2 px-3 py-2 bg-muted/40 border-b border-border/30">
+				<Table2 className="size-3.5 text-blue-500 shrink-0" />
+				<span className="text-[11px] font-medium text-foreground/80 truncate">
+					一键提取所有表格
+				</span>
+				{turn.url && (
+					<span
+						className="flex items-center gap-0.5 text-[9px] text-muted-foreground ml-1 truncate max-w-[140px]"
+						title={turn.url}
+					>
+						<Globe className="size-2.5 shrink-0" />
+						{truncateUrl(turn.url)}
+					</span>
+				)}
+				<span className="ml-auto shrink-0">
+					{isSuccess && (
+						<span className="flex items-center gap-0.5 text-[9px] text-green-600 dark:text-green-400">
+							<CheckCircle2 className="size-3" />
+							成功
+						</span>
+					)}
+					{isError && <span className="text-[9px] text-destructive">失败</span>}
+				</span>
+			</div>
+			<div className="p-3">
+				{turn.error && (
+					<div className="text-[11px] text-destructive bg-destructive/10 rounded px-2.5 py-2 break-all">
+						{turn.error}
+					</div>
+				)}
+				{turn.result && renderQuickExtractResult(turn.result)}
+			</div>
+		</div>
+	)
+}
+
 /** Truncate URL for display */
 function truncateUrl(url: string, maxLen = 40): string {
 	try {
@@ -101,6 +148,10 @@ export default function App() {
 	const [quickExtracts, setQuickExtracts] = useState<QuickExtractTurn[]>([])
 	const [extractingId, setExtractingId] = useState<string | null>(null)
 
+	// Header action loading states (compact icon buttons)
+	const [headerExtracting, setHeaderExtracting] = useState(false)
+	const [headerProbing, setHeaderProbing] = useState(false)
+
 	const {
 		status,
 		history,
@@ -114,6 +165,7 @@ export default function App() {
 		configure,
 		newChat,
 		restoreConversation,
+		appendProbeTurn,
 	} = useAgent()
 
 	// Detect current tab URL for cross-page detection
@@ -227,6 +279,129 @@ export default function App() {
 		setQuickExtracts((prev) => prev.map((t) => (t.id === targetId ? { ...t, error: errorMsg } : t)))
 	}, [])
 
+	// ── Smart Probe callbacks ──
+
+	const [probing, setProbing] = useState(false)
+
+	const handleSmartProbeStart = useCallback(() => {
+		setProbing(true)
+	}, [])
+
+	const handleSmartProbeComplete = useCallback(
+		(data: { markdown: string; elementDescription: string; xpath: string }) => {
+			setProbing(false)
+			// Append probe result as a chat turn — keep task label concise
+			const shortDesc =
+				data.elementDescription.length > 50
+					? data.elementDescription.slice(0, 50) + '…'
+					: data.elementDescription
+			const taskLabel = `探针: ${shortDesc}`
+			appendProbeTurn(taskLabel, data.markdown).catch((err) =>
+				console.error('[SmartProbe] Failed to append turn:', err)
+			)
+		},
+		[appendProbeTurn]
+	)
+
+	const handleSmartProbeError = useCallback((errorMsg: string) => {
+		setProbing(false)
+		console.error('[SmartProbe] Error:', errorMsg)
+	}, [])
+
+	// ── Header compact icon button handlers ──
+
+	/**
+	 * Ensure content script is connected, retrying once after a short delay.
+	 * Content scripts may not have injected yet if the page was loaded before
+	 * the extension was reloaded. A brief wait + retry covers the common race.
+	 */
+	const ensureContentScriptWithRetry = useCallback(
+		async (rpc: RemotePageController): Promise<string | null> => {
+			const first = await rpc.ensureContentScript()
+			if (!first) return null // connected on first try
+			// Retry once after 800ms — common for extension reload + page already open
+			await new Promise((r) => setTimeout(r, 800))
+			const second = await rpc.ensureContentScript()
+			if (!second) return null // connected on second try
+			// Still failing — return a shorter, actionable message
+			return '⚠️ Content script not loaded. Please refresh the target page (F5) and try again.'
+		},
+		[]
+	)
+
+	const handleHeaderExtract = useCallback(async () => {
+		setHeaderExtracting(true)
+		handleQuickExtractStart()
+		try {
+			const tabsController = new TabsController()
+			const rpc = new RemotePageController(tabsController)
+			await tabsController.init('提取表格', {
+				includeInitialTab: true,
+				experimentalIncludeAllTabs: false,
+			})
+			const csCheck = await ensureContentScriptWithRetry(rpc)
+			if (csCheck) throw new Error(csCheck)
+			const extractResult = await rpc.extractTable({
+				format: 'markdown',
+				includeHeaders: true,
+				includeCaption: true,
+			})
+			if (extractResult.success) {
+				handleQuickExtract(extractResult.message)
+			} else {
+				handleQuickExtractError(extractResult.message)
+			}
+		} catch (err) {
+			handleQuickExtractError(err instanceof Error ? err.message : String(err))
+		} finally {
+			setHeaderExtracting(false)
+		}
+	}, [
+		handleQuickExtractStart,
+		handleQuickExtract,
+		handleQuickExtractError,
+		ensureContentScriptWithRetry,
+	])
+
+	const handleHeaderProbe = useCallback(async () => {
+		setHeaderProbing(true)
+		handleSmartProbeStart()
+		try {
+			const tabsController = new TabsController()
+			const rpc = new RemotePageController(tabsController)
+			await tabsController.init('智能探针', {
+				includeInitialTab: true,
+				experimentalIncludeAllTabs: false,
+			})
+			const csCheck = await ensureContentScriptWithRetry(rpc)
+			if (csCheck) throw new Error(csCheck)
+			const rawResult = await rpc.probeElement({
+				format: 'markdown',
+				maxDepth: 10,
+				maxTextLength: 5000,
+			})
+			if (rawResult.success) {
+				const probeResult = JSON.parse(rawResult.message)
+				handleSmartProbeComplete({
+					markdown: probeResult.markdown ?? '',
+					elementDescription: probeResult.elementDescription ?? 'unknown',
+					xpath: probeResult.xpath ?? '',
+				})
+			} else {
+				handleSmartProbeError(rawResult.message || 'Unknown error')
+			}
+		} catch (err) {
+			handleSmartProbeError(err instanceof Error ? err.message : String(err))
+		} finally {
+			setHeaderProbing(false)
+		}
+	}, [
+		handleSmartProbeStart,
+		handleSmartProbeComplete,
+		handleSmartProbeError,
+		ensureContentScriptWithRetry,
+	])
+
 	// Determine if we're in cross-page context
 	const isCrossPage =
 		lastKnownDomain &&
@@ -236,7 +411,13 @@ export default function App() {
 
 	// Build export data that includes both conversation turns AND quick extracts
 	const buildExportData = useCallback((): SessionExportData => {
-		if (conversation) return fromConversation(conversation)
+		if (conversation) {
+			// Always include quick extracts alongside conversation turns in export
+			return {
+				...fromConversation(conversation),
+				quickExtracts: quickExtracts.length > 0 ? quickExtracts : undefined,
+			}
+		}
 
 		// No conversation — build synthetic data from quick extracts
 		// Reverse to chronological order (oldest-first) so export matches UI display
@@ -256,6 +437,27 @@ export default function App() {
 			lastActiveAt: ordered[ordered.length - 1]?.timestamp ?? now,
 		}
 	}, [conversation, quickExtracts])
+
+	// Merge quick-extracts + chat-turns into a single chronological timeline
+	type TimelineItem =
+		| { kind: 'qe'; ts: number; turn: QuickExtractTurn }
+		| { kind: 'turn'; ts: number; turn: import('../../lib/db').ChatTurn; index: number }
+
+	const timeline = useMemo<TimelineItem[]>(() => {
+		const items: TimelineItem[] = [
+			...quickExtracts
+				.filter((t) => t.result != null || t.error != null)
+				.map((t) => ({ kind: 'qe' as const, ts: t.timestamp, turn: t })),
+			...chatTurns.map((t, i) => ({
+				kind: 'turn' as const,
+				ts: t.timestamp,
+				turn: t,
+				index: i,
+			})),
+		]
+		items.sort((a, b) => a.ts - b.ts)
+		return items
+	}, [quickExtracts, chatTurns])
 
 	// --- View routing ---
 
@@ -315,7 +517,7 @@ export default function App() {
 	return (
 		<div className="relative flex flex-col h-screen bg-background">
 			<MotionOverlay active={isRunning} />
-			{/* Header */}
+			{/* Header — logo + conversation + nav only */}
 			<header className="flex items-center justify-between border-b px-3 py-2">
 				<div className="flex items-center gap-2 min-w-0">
 					<Logo className="size-5 shrink-0" />
@@ -326,23 +528,6 @@ export default function App() {
 					/>
 				</div>
 				<div className="flex items-center gap-1 shrink-0">
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						onClick={() => setView({ name: 'templates' })}
-						className="cursor-pointer"
-						aria-label="模板管理"
-						title="模板管理"
-					>
-						<LayoutGrid className="size-3.5" />
-					</Button>
-					{_hasContent && (
-						<SessionExportButton
-							data={buildExportData()}
-							trigger={<Download className="size-3.5" />}
-							triggerClassName="cursor-pointer p-1 hover:bg-muted rounded-sm transition-colors"
-						/>
-					)}
 					<StatusDot status={status} />
 					<Button
 						variant="ghost"
@@ -366,6 +551,65 @@ export default function App() {
 					</Button>
 				</div>
 			</header>
+
+			{/* Toolbar — left: page actions | right: tools */}
+			<div className="flex items-center justify-between border-b px-3 py-1.5 bg-muted/20">
+				<div className="flex items-center gap-1.5">
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={handleHeaderExtract}
+						disabled={isRunning || headerExtracting}
+						className={cn(
+							'cursor-pointer text-[11px] h-6 px-2 gap-1',
+							'text-blue-600 dark:text-blue-400 hover:bg-blue-500/10'
+						)}
+					>
+						{headerExtracting ? (
+							<div className="size-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+						) : (
+							<Table2 className="size-3.5" />
+						)}
+						<span>提取表格</span>
+					</Button>
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={handleHeaderProbe}
+						disabled={isRunning || headerProbing}
+						className={cn(
+							'cursor-pointer text-[11px] h-6 px-2 gap-1',
+							'text-purple-600 dark:text-purple-400 hover:bg-purple-500/10'
+						)}
+					>
+						{headerProbing ? (
+							<div className="size-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+						) : (
+							<MousePointer2 className="size-3.5" />
+						)}
+						<span>智能探针(选择元素)</span>
+					</Button>
+				</div>
+				<div className="flex items-center gap-1.5">
+					{_hasContent && (
+						<SessionExportButton
+							data={buildExportData()}
+							trigger={<Download className="size-3.5" />}
+							triggerClassName="cursor-pointer p-1 hover:bg-muted rounded-sm transition-colors"
+						/>
+					)}
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						onClick={() => setView({ name: 'templates' })}
+						className="cursor-pointer"
+						aria-label="模板管理"
+						title="模板管理"
+					>
+						<LayoutGrid className="size-3.5" />
+					</Button>
+				</div>
+			</div>
 
 			{/* Content */}
 			<main className="flex-1 overflow-hidden flex flex-col">
@@ -403,85 +647,69 @@ export default function App() {
 									onError={handleQuickExtractError}
 								/>
 							</div>
+							<div className="mt-2 w-full max-w-sm">
+								<SmartProbeButton
+									disabled={isRunning}
+									onStart={handleSmartProbeStart}
+									onProbeComplete={handleSmartProbeComplete}
+									onError={handleSmartProbeError}
+								/>
+							</div>
 						</EmptyState>
 					)}
 
-					{/* ── Quick Extract Turns (newest first, rendered chronologically) ── */}
-					{[...quickExtracts].reverse().map((turn) => {
-						const isLoading = turn.id === extractingId
-						const isSuccess = !!turn.result
-						const isError = !!turn.error && !isLoading
+					{/* ── Merged timeline (quick-extracts + chat-turns, sorted by timestamp) ── */}
+					{timeline.map((item) =>
+						item.kind === 'turn' ? (
+							<ChatTurnCard key={item.turn.id} turn={item.turn} index={item.index} />
+						) : (
+							renderQuickExtractCard(item.turn)
+						)
+					)}
 
-						return (
-							<div
-								key={turn.id}
-								className="rounded-lg border border-border/50 bg-card overflow-hidden"
-							>
-								{/* Card header */}
+					{/* Quick Extract loading indicator (not yet completed) */}
+					{extractingId &&
+						quickExtracts.some((t) => t.id === extractingId && !t.result && !t.error) && (
+							<div className="rounded-lg border border-border/50 bg-card overflow-hidden">
 								<div className="flex items-center gap-2 px-3 py-2 bg-muted/40 border-b border-border/30">
 									<Table2 className="size-3.5 text-blue-500 shrink-0" />
 									<span className="text-[11px] font-medium text-foreground/80 truncate">
 										一键提取所有表格
 									</span>
-									{turn.url && (
-										<span
-											className="flex items-center gap-0.5 text-[9px] text-muted-foreground ml-1 truncate max-w-[140px]"
-											title={turn.url}
-										>
-											<Globe className="size-2.5 shrink-0" />
-											{truncateUrl(turn.url)}
-										</span>
-									)}
-									<span className="ml-auto shrink-0">
-										{isLoading && (
-											<span className="text-[9px] text-blue-500 animate-pulse">提取中...</span>
-										)}
-										{isSuccess && (
-											<span className="flex items-center gap-0.5 text-[9px] text-green-600 dark:text-green-400">
-												<CheckCircle2 className="size-3" />
-												成功
-											</span>
-										)}
-										{isError && <span className="text-[9px] text-destructive">失败</span>}
+									<span className="ml-auto">
+										<span className="text-[9px] text-blue-500 animate-pulse">提取中...</span>
 									</span>
 								</div>
-
-								{/* Card body */}
 								<div className="p-3">
-									{isLoading && !turn.result && (
-										<div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
-											<div className="size-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
-											正在提取当前页面表格...
-										</div>
-									)}
-									{turn.error && !isLoading && (
-										<div className="text-[11px] text-destructive bg-destructive/10 rounded px-2.5 py-2 break-all">
-											{turn.error}
-										</div>
-									)}
-									{turn.result && renderQuickExtractResult(turn.result)}
+									<div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
+										<div className="size-3 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+										正在提取当前页面表格...
+									</div>
 								</div>
 							</div>
-						)
-					})}
+						)}
 
-					{/* "New extraction" button after existing results — only when not in empty state (EmptyState has its own) */}
-					{_hasContent && quickExtracts.length > 0 && (
-						<div className="w-full max-w-sm mx-auto">
-							<QuickExtractButton
-								disabled={isRunning || extractingId !== null}
-								onStart={handleQuickExtractStart}
-								onExtract={handleQuickExtract}
-								onError={handleQuickExtractError}
-							/>
+					{/* Action buttons — shown after timeline when there's content */}
+					{_hasContent && (
+						<div className="flex flex-col gap-2 mt-3 pt-3 border-t border-border/50">
+							<div className="w-full max-w-sm mx-auto">
+								<QuickExtractButton
+									disabled={isRunning || extractingId !== null}
+									onStart={handleQuickExtractStart}
+									onExtract={handleQuickExtract}
+									onError={handleQuickExtractError}
+								/>
+							</div>
+							<div className="w-full max-w-sm mx-auto">
+								<SmartProbeButton
+									disabled={isRunning || probing}
+									onStart={handleSmartProbeStart}
+									onProbeComplete={handleSmartProbeComplete}
+									onError={handleSmartProbeError}
+								/>
+							</div>
 						</div>
 					)}
-
-					{/* Historical Q&A turns (multi-turn) */}
-					{hasConversationHistory &&
-						chatTurns.map((turn, index) => (
-							<ChatTurnCard key={turn.id} turn={turn} index={index} />
-						))}
 
 					{/* Current execution events */}
 					{history.map((event, index) => (

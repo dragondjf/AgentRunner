@@ -62,7 +62,7 @@ export function ConversationSelector({
 				size="sm"
 				onClick={() => setOpen(!open)}
 				className={cn(
-					'cursor-pointer text-[11px] h-6 px-2 gap-1 max-w-[160px] truncate',
+					'cursor-pointer text-[11px] h-6 px-2 gap-1 max-w-[220px] truncate',
 					open && 'bg-muted'
 				)}
 				title={conversation?.title || '切换对话'}

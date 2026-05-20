@@ -41,9 +41,17 @@ export function QuickExtractButton({
 				experimentalIncludeAllTabs: false,
 			})
 
-			const csCheck = await rpc.ensureContentScript()
+			// Retry once: content script may not be injected yet on existing tabs
+			// after extension reload. A brief wait covers the common race.
+			let csCheck = await rpc.ensureContentScript()
 			if (csCheck) {
-				throw new Error(csCheck)
+				await new Promise((r) => setTimeout(r, 800))
+				csCheck = await rpc.ensureContentScript()
+			}
+			if (csCheck) {
+				throw new Error(
+					'⚠️ Content script not loaded. Please refresh the target page (F5) and try again.'
+				)
 			}
 
 			const extractResult = await rpc.extractTable({

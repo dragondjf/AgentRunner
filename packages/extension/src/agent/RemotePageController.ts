@@ -211,6 +211,19 @@ export class RemotePageController {
 		return this.remoteCallDomAction('extract_table', args)
 	}
 
+	/**
+	 * Smart Probe: Pick an element from the page and extract its content as Markdown.
+	 * Returns structured result with element info and formatted content.
+	 */
+	async probeElement(options?: {
+		maxDepth?: number
+		includeHidden?: boolean
+		maxTextLength?: number
+		format?: 'markdown' | 'json' | 'html'
+	}): Promise<DomActionReturn> {
+		return this.remoteCallDomAction('probe_element', [options])
+	}
+
 	/** @note Managed by content script via storage polling. */
 	async showMask(): Promise<void> {}
 	/** @note Managed by content script via storage polling. */
