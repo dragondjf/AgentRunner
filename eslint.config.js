@@ -11,6 +11,7 @@ export default defineConfig([
 		'packages/*/src/components/ui',
 		'**/.wxt',
 		'**/.output',
+		'**/public/webrecorder/**',
 	]),
 	{
 		files: ['**/*.{ts,tsx}'],
