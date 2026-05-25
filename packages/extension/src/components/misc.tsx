@@ -102,7 +102,7 @@ export function EmptyState({ children }: EmptyStateProps) {
 				<Logo className="relative size-20 opacity-80" />
 			</div>
 			<div>
-				<h2 className="text-base font-medium text-foreground mb-1">AgentRunner 网页分析助手</h2>
+				<h2 className="text-base font-medium text-foreground mb-1">AgentRunner 网页工具箱</h2>
 				<TypingAnimation
 					className="text-sm text-muted-foreground"
 					words={[

@@ -62,6 +62,10 @@ export default defineConfig({
 				resources: ['singlefile/*'],
 				matches: ['*://*/*'],
 			},
+			{
+				resources: ['chartmaker/*'],
+				matches: ['*://*/*'],
+			},
 		],
 		side_panel: {
 			default_path: 'sidepanel/index.html',

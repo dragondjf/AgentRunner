@@ -56,6 +56,16 @@ export function exportToCsv(data: DataTable, filename?: string): void {
 }
 
 /**
+ * Copy DataTable as CSV to system clipboard
+ * Uses UTF-8 BOM for Excel compatibility
+ */
+export async function copyCsvToClipboard(data: DataTable): Promise<void> {
+	const csv = generateCsvContent(data)
+	const bom = '\uFEFF'
+	await navigator.clipboard.writeText(bom + csv)
+}
+
+/**
  * Format timestamp for filename: YYYY-MM-DD_HH-MM-SS
  */
 function formatTimestamp(ts: number): string {

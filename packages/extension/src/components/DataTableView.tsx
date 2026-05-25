@@ -1,7 +1,9 @@
 import {
 	ArrowUpDown,
+	BarChart3,
 	ChevronDown,
 	ChevronUp,
+	ClipboardCopy,
 	FileSpreadsheet,
 	FileText,
 	Table2,
@@ -9,7 +11,7 @@ import {
 import { useMemo, useState } from 'react'
 
 import type { DataTable } from '@/lib/csv-export'
-import { exportToCsv } from '@/lib/csv-export'
+import { copyCsvToClipboard, exportToCsv, generateCsvContent } from '@/lib/csv-export'
 import { exportToExcel } from '@/lib/excel-export'
 
 import { DropdownItem, DropdownMenu } from './ui/dropdown-menu'
@@ -86,6 +88,34 @@ export function DataTableView({ data, task }: DataTableViewProps) {
 		}
 	}
 
+	const handleCopyCsv = async () => {
+		setExporting(true)
+		try {
+			await copyCsvToClipboard(data)
+		} finally {
+			setExporting(false)
+		}
+	}
+
+	const handleAutoChart = async () => {
+		setExporting(true)
+		try {
+			const csv = generateCsvContent(data)
+			// Dual insurance: clipboard + chrome.storage.session
+			const bom = '\uFEFF'
+			await navigator.clipboard.writeText(bom + csv)
+
+			if (typeof chrome !== 'undefined' && chrome.storage?.session) {
+				await chrome.storage.session.set({ chart_auto_data: csv })
+				await chrome.tabs.create({
+					url: chrome.runtime.getURL('chartmaker/index.html#auto-chart'),
+				})
+			}
+		} finally {
+			setExporting(false)
+		}
+	}
+
 	return (
 		<div className="mt-3 rounded-lg border border-blue-500/30 bg-blue-500/5 overflow-hidden">
 			{/* Header bar */}
@@ -117,6 +147,17 @@ export function DataTableView({ data, task }: DataTableViewProps) {
 				</div>
 
 				<div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+					<button
+						type="button"
+						className="flex items-center gap-1 text-[10px] text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 rounded px-2 py-1 transition-colors cursor-pointer disabled:opacity-50"
+						disabled={exporting}
+						title="一键图表分析：自动将数据导入图表制作专家并生成可视化图表"
+						onClick={handleAutoChart}
+					>
+						<BarChart3 className="size-3" />
+						一键图表分析
+					</button>
+
 					<DropdownMenu
 						trigger={
 							<>
@@ -139,6 +180,13 @@ export function DataTableView({ data, task }: DataTableViewProps) {
 							disabled={exporting}
 						>
 							导出 Excel
+						</DropdownItem>
+						<DropdownItem
+							onClick={handleCopyCsv}
+							icon={<ClipboardCopy className="size-3" />}
+							disabled={exporting}
+						>
+							复制到剪切板
 						</DropdownItem>
 					</DropdownMenu>
 

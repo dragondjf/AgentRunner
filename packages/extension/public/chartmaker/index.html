@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="appName">ChartMaker Pro - Create Professional Charts from CSV, Excel, TSV & TXT Files</title>
+    <meta name="description" content="" id="metaDescription">
+    <!-- Font Awesome -->
+    <!-- <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"> -->
+    <!-- Chart.js -->
+    <script src="chart.js"></script>
+    <script src="chartjs-plugin-datalabels.min.js"></script>
+    <link rel="stylesheet" href="app.css">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">
+                    <img src="icon48NBg.png">
+                    <h1 data-i18n="appName">ChartMaker Pro</h1>
+                </div>
+                <div class="header-actions">
+                  <div class="language-selector">
+                      <button class="language-toggle" id="languageToggle">
+                          <i class="fas fa-globe"></i>
+                          <span data-i18n="languageToggle">EN</span>
+                          <i class="fas fa-chevron-down"></i>
+                      </button>
+                      <div class="language-dropdown" id="languageDropdown">
+
+                        <div class="language-search">
+                                <input type="text" id="languageSearch" placeholder="Search language..." autocomplete="off">
+                            </div>
+
+                          <div class="language-option" data-lang="en">
+                              <span class="language-name">English</span>
+                              <span class="language-code">EN</span>
+                          </div>
+                          <div class="language-option" data-lang="es">
+                              <span class="language-name">Español</span>
+                              <span class="language-code">ES</span>
+                          </div>
+                          <div class="language-option" data-lang="zh">
+                              <span class="language-name">中文</span>
+                              <span class="language-code">ZH</span>
+                          </div>
+                          <div class="language-option" data-lang="hi">
+                              <span class="language-name">हिन्दी</span>
+                              <span class="language-code">HI</span>
+                          </div>
+                          <div class="language-option" data-lang="fr">
+                              <span class="language-name">Français</span>
+                              <span class="language-code">FR</span>
+                          </div>
+                          <div class="language-option" data-lang="ar">
+                              <span class="language-name">العربية</span>
+                              <span class="language-code">AR</span>
+                          </div>
+                          <div class="language-option" data-lang="pt">
+                              <span class="language-name">Português</span>
+                              <span class="language-code">PT</span>
+                          </div>
+                          <div class="language-option" data-lang="ru">
+                              <span class="language-name">Русский</span>
+                              <span class="language-code">RU</span>
+                          </div>
+                          <div class="language-option" data-lang="ur">
+                              <span class="language-name">اردو</span>
+                              <span class="language-code">UR</span>
+                          </div>
+                          <div class="language-option" data-lang="id">
+                              <span class="language-name">Indonesia</span>
+                              <span class="language-code">ID</span>
+                          </div>
+                          <div class="language-option" data-lang="de">
+                              <span class="language-name">Deutsch</span>
+                              <span class="language-code">DE</span>
+                          </div>
+                          <div class="language-option" data-lang="ja">
+                              <span class="language-name">日本語</span>
+                              <span class="language-code">JA</span>
+                          </div>
+                          <div class="language-option" data-lang="sw">
+                              <span class="language-name">Kiswahili</span>
+                              <span class="language-code">SW</span>
+                          </div>
+                          <div class="language-option" data-lang="mr">
+                              <span class="language-name">मराठी</span>
+                              <span class="language-code">MR</span>
+                          </div>
+                          <div class="language-option" data-lang="te">
+                              <span class="language-name">తెలుగు</span>
+                              <span class="language-code">TE</span>
+                          </div>
+                          <div class="language-option" data-lang="tr">
+                              <span class="language-name">Türkçe</span>
+                              <span class="language-code">TR</span>
+                          </div>
+                          <div class="language-option" data-lang="ta">
+                              <span class="language-name">தமிழ்</span>
+                              <span class="language-code">TA</span>
+                          </div>
+                          <div class="language-option" data-lang="vi">
+                              <span class="language-name">Tiếng Việt</span>
+                              <span class="language-code">VI</span>
+                          </div>
+                          <div class="language-option" data-lang="it">
+                              <span class="language-name">Italiano</span>
+                              <span class="language-code">IT</span>
+                          </div>
+                          <div class="language-option" data-lang="ko">
+                              <span class="language-name">한국어</span>
+                              <span class="language-code">KO</span>
+                          </div>
+                          <div class="language-option" data-lang="pa">
+                              <span class="language-name">ਪੰਜਾਬੀ</span>
+                              <span class="language-code">PA</span>
+                          </div>
+                          <div class="language-option" data-lang="arz">
+                              <span class="language-name">مصرى</span>
+                              <span class="language-code">ARZ</span>
+                          </div>
+                          <div class="language-option" data-lang="th">
+                              <span class="language-name">ไทย</span>
+                              <span class="language-code">TH</span>
+                          </div>
+                          <div class="language-option" data-lang="gu">
+                              <span class="language-name">ગુજરાતી</span>
+                              <span class="language-code">GU</span>
+                          </div>
+                          <div class="language-option" data-lang="jv">
+                              <span class="language-name">Jawa</span>
+                              <span class="language-code">JV</span>
+                          </div>
+                          <div class="language-option" data-lang="fa">
+                              <span class="language-name">فارسی</span>
+                              <span class="language-code">FA</span>
+                          </div>
+                          <div class="language-option" data-lang="fil">
+                              <span class="language-name">Filipino</span>
+                              <span class="language-code">FIL</span>
+                          </div>
+                          <div class="language-option" data-lang="ha">
+                              <span class="language-name">Hausa</span>
+                              <span class="language-code">HA</span>
+                          </div>
+                          <div class="language-option" data-lang="bho">
+                              <span class="language-name">भोजपुरी</span>
+                              <span class="language-code">BHO</span>
+                          </div>
+                          <div class="language-option" data-lang="pl">
+                              <span class="language-name">Polski</span>
+                              <span class="language-code">PL</span>
+                          </div>
+                          <div class="language-option" data-lang="uk">
+                              <span class="language-name">Українська</span>
+                              <span class="language-code">UK</span>
+                          </div>
+                          <div class="language-option" data-lang="ml">
+                              <span class="language-name">മലയാളം</span>
+                              <span class="language-code">ML</span>
+                          </div>
+                          <div class="language-option" data-lang="kn">
+                              <span class="language-name">ಕನ್ನಡ</span>
+                              <span class="language-code">KN</span>
+                          </div>
+                          <div class="language-option" data-lang="or">
+                              <span class="language-name">ଓଡ଼ିଆ</span>
+                              <span class="language-code">OR</span>
+                          </div>
+                          <div class="language-option" data-lang="my">
+                              <span class="language-name">မြန်မာ</span>
+                              <span class="language-code">MY</span>
+                          </div>
+                          <div class="language-option" data-lang="nl">
+                              <span class="language-name">Nederlands</span>
+                              <span class="language-code">NL</span>
+                          </div>
+                          <div class="language-option" data-lang="ro">
+                              <span class="language-name">Română</span>
+                              <span class="language-code">RO</span>
+                          </div>
+                          <div class="language-option" data-lang="am">
+                              <span class="language-name">አማርኛ</span>
+                              <span class="language-code">AM</span>
+                          </div>
+                          <div class="language-option" data-lang="yo">
+                              <span class="language-name">Yorùbá</span>
+                              <span class="language-code">YO</span>
+                          </div>
+                          <div class="language-option" data-lang="su">
+                              <span class="language-name">Sunda</span>
+                              <span class="language-code">SU</span>
+                          </div>
+                          <div class="language-option" data-lang="ig">
+                              <span class="language-name">Igbo</span>
+                              <span class="language-code">IG</span>
+                          </div>
+                          <div class="language-option" data-lang="si">
+                              <span class="language-name">සිංහල</span>
+                              <span class="language-code">SI</span>
+                          </div>
+                          <div class="language-option" data-lang="uz">
+                              <span class="language-name">Oʻzbek</span>
+                              <span class="language-code">UZ</span>
+                          </div>
+                          <div class="language-option" data-lang="ps">
+                              <span class="language-name">پښتو</span>
+                              <span class="language-code">PS</span>
+                          </div>
+                          <div class="language-option" data-lang="az">
+                              <span class="language-name">Azərbaycan</span>
+                              <span class="language-code">AZ</span>
+                          </div>
+                          <div class="language-option" data-lang="sd">
+                              <span class="language-name">سنڌي</span>
+                              <span class="language-code">SD</span>
+                          </div>
+                          <div class="language-option" data-lang="mg">
+                              <span class="language-name">Malagasy</span>
+                              <span class="language-code">MG</span>
+                          </div>
+                          <div class="language-option" data-lang="ne">
+                              <span class="language-name">नेपाली</span>
+                              <span class="language-code">NE</span>
+                          </div>
+                          <div class="language-option" data-lang="so">
+                              <span class="language-name">Soomaali</span>
+                              <span class="language-code">SO</span>
+                          </div>
+
+                          <div class="language-option" data-lang="ca">
+                              <span class="language-name">Català</span>
+                              <span class="language-code">CA</span>
+                          </div>
+                          <div class="language-option" data-lang="el">
+                              <span class="language-name">Ελληνικά</span>
+                              <span class="language-code">EL</span>
+                          </div>
+                          <div class="language-option" data-lang="he">
+                              <span class="language-name">עברית</span>
+                              <span class="language-code">HE</span>
+                          </div>
+                          <div class="language-option" data-lang="hu">
+                              <span class="language-name">Magyar</span>
+                              <span class="language-code">HU</span>
+                          </div>
+                          <div class="language-option" data-lang="cs">
+                              <span class="language-name">Čeština</span>
+                              <span class="language-code">CS</span>
+                          </div>
+                          <div class="language-option" data-lang="sv">
+                              <span class="language-name">Svenska</span>
+                              <span class="language-code">SV</span>
+                          </div>
+
+                      </div>
+                  </div>
+                    <button id="themeToggle" class="theme-toggle" data-i18n-title="themeToggle.dark" title="Toggle theme">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Upload Section -->
+        <section id="uploadSection" class="upload-section">
+            <div class="upload-card">
+                <div class="upload-icon">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                </div>
+                <h2 data-i18n="upload.title">Upload Your Data</h2>
+                <p class="text-muted" data-i18n-html="upload.supported">
+                    <i class="fas fa-file-csv"></i> CSV 
+                    <i class="fas fa-file-excel"></i> Excel 
+                    <i class="fas fa-file-alt"></i> TSV
+                    <i class="fas fa-file-alt"></i> TXT
+                </p>
+                <p data-i18n="upload.subtitle">Drop your file or click to browse</p>
+                
+                <div class="file-upload-area" id="dropZone">
+                    <input type="file" id="fileInput" accept=".csv, .tsv, .xlsx, .xls, .txt" hidden>
+                    <button class="btn btn-primary" id="browseBtn">
+                        <i class="fas fa-folder-open"></i>
+                        <span data-i18n="upload.chooseFile">Choose File</span>
+                    </button>
+                    <div id="fileName" class="file-name"></div>
+                </div>
+
+                <div class="action-buttons">
+                    <button class="btn btn-secondary" id="sampleBtn">
+                        <i class="fas fa-database"></i>
+                        <span data-i18n="upload.sampleData">Sample Data</span>
+                    </button>
+                    <button class="btn btn-secondary" id="pasteBtn">
+                        <i class="fas fa-paste"></i>
+                        <span data-i18n="upload.paste">Paste</span>
+                    </button>
+                    <button class="btn btn-secondary" id="clearBtn">
+                        <i class="fas fa-trash"></i>
+                        <span data-i18n="upload.clear">Clear</span>
+                    </button>
+                </div>
+
+                <!-- Data Preview Table (shown after CSV load) -->
+                <div id="previewSection" class="preview-section hidden">
+                    <h3>
+                        <i class="fas fa-table"></i>
+                        <span data-i18n="upload.dataPreview">Data Preview (First ~10)</span>
+                    </h3>
+                    <div class="table-container">
+                        <table id="previewTable" class="preview-table">
+                            <thead>
+                                <tr id="tableHeader"></tr>
+                            </thead>
+                            <tbody id="tableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Column Selection -->
+                <div id="columnSection" class="column-section hidden">
+                    <h3>
+                        <i class="fas fa-columns"></i>
+                        <span data-i18n="upload.selectColumns">Select Columns</span>
+                    </h3>
+                    
+                    <!-- X-Axis Selection -->
+                   <!-- X-Axis Custom Dropdown -->
+                   <div class="form-group">
+                       <label>
+                           <i class="fas fa-arrow-right"></i>
+                           <span data-i18n="upload.xAxis">X-Axis (Categories)</span>
+                       </label>
+                       <div class="custom-select-wrapper" id="xAxisWrapper">
+                           <button type="button" class="custom-select-trigger" id="xAxisTrigger">
+                               <i class="fas fa-table"></i>
+                               <span data-i18n="upload.selectXAxis">Select column for X-axis</span>
+                               <i class="fas fa-chevron-down" style="margin-left: auto;"></i>
+                           </button>
+                           <div class="custom-select-dropdown" id="xAxisDropdown">
+                               <div class="custom-select-group" id="xAxisOptions">
+                                   <!-- Options will be populated here -->
+                               </div>
+                           </div>
+                       </div>
+                       <input type="hidden" id="xAxisColumn" value="">
+                   </div>
+
+                    <!-- Y-Axis (Multiple Selection) -->
+                    <div class="form-group">
+                        <label>
+                            <i class="fas fa-chart-line"></i>
+                            <span data-i18n="upload.yAxis">Y-Axis (Values) - You can select multiple</span>
+                        </label>
+                        <div id="yAxisColumns" >
+                            <!-- Y-axis checkboxes will be added here -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="custom-select-wrapper" id="chartTypeWrapper">
+                    <button type="button" class="custom-select-trigger" id="chartTypeTrigger">
+                        <i class="fas fa-chart-bar"></i>
+                        <span data-i18n="chartTypes.bar">Bar Chart (Vertical)</span>
+                        <i class="fas fa-chevron-down" style="margin-left: auto;"></i>
+                    </button>
+                    <div class="custom-select-dropdown" id="chartTypeDropdown" style="display: none;">
+                        <div class="custom-select-group">
+                            <div class="custom-select-group-label" data-i18n="chartTypes.vertical">Vertical Charts</div>
+                            <div class="custom-select-option" data-value="bar">
+                                <i class="fas fa-chart-bar"></i>
+                                <span data-i18n="chartTypes.bar">Bar Chart (Vertical)</span>
+                            </div>
+                            <div class="custom-select-option" data-value="line">
+                                <i class="fas fa-chart-line"></i>
+                                <span data-i18n="chartTypes.line">Line Chart</span>
+                            </div>
+                            <div class="custom-select-option" data-value="area">
+                                <i class="fas fa-chart-area"></i>
+                                <span data-i18n="chartTypes.area">Area Chart</span>
+                            </div>
+                        </div>
+                        <div class="custom-select-group">
+                            <div class="custom-select-group-label" data-i18n="chartTypes.horizontal">Horizontal Charts</div>
+                            <div class="custom-select-option" data-value="horizontalBar">
+                                <i class="fas fa-bars"></i>
+                                <span data-i18n="chartTypes.horizontalBar">Horizontal Bar</span>
+                            </div>
+                        </div>
+                        <div class="custom-select-group">
+                            <div class="custom-select-group-label" data-i18n="chartTypes.circular">Circular Charts</div>
+                            <div class="custom-select-option" data-value="pie">
+                                <i class="fas fa-chart-pie"></i>
+                                <span data-i18n="chartTypes.pie">Pie Chart</span>
+                            </div>
+                            <div class="custom-select-option" data-value="doughnut">
+                                <i class="fas fa-circle-notch"></i>
+                                <span data-i18n="chartTypes.doughnut">Doughnut Chart</span>
+                            </div>
+                            <div class="custom-select-option" data-value="polarArea">
+                                <i class="fas fa-dot-circle"></i>
+                                <span data-i18n="chartTypes.polarArea">Polar Area</span>
+                            </div>
+                            <div class="custom-select-option" data-value="radar">
+                                <i class="fas fa-bullseye"></i>
+                                <span data-i18n="chartTypes.radar">Radar Chart</span>
+                            </div>
+                        </div>
+
+                       
+                        <div class="custom-select-group">
+                            <div class="custom-select-group-label" data-i18n="chartTypes.statistical">Statistical Charts</div>
+                            <div class="custom-select-option" data-value="scatter">
+                                <i class="fas fa-dot-circle"></i>
+                                <span data-i18n="chartTypes.scatter">Scatter Plot</span>
+                            </div>
+                            <div class="custom-select-option" data-value="bubble">
+                                <i class="fas fa-bullseye"></i>
+                                <span data-i18n="chartTypes.bubble">Bubble Chart</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <input type="hidden" id="chartType" value="bar">
+
+                <!-- Advanced Options Toggle -->
+                <button class="advanced-toggle" id="advancedToggle">
+                    <i class="fas fa-sliders-h"></i>
+                    <span data-i18n="advanced.toggle">Advanced Options</span>
+                    <i class="fas fa-chevron-down" id="toggleIcon"></i>
+                </button>
+
+                <!-- Advanced Options Panel -->
+                <div id="advancedPanel" class="advanced-panel hidden">
+                    <div class="form-group">
+                        <label>
+                            <i class="fas fa-palette"></i>
+                            <span data-i18n="advanced.colorScheme">Color Scheme</span>
+                        </label>
+                        <select id="colorScheme" class="form-select">
+                            <option value="default" data-i18n="colorSchemes.default">Default</option>
+                            <option value="vibrant" data-i18n="colorSchemes.vibrant">Vibrant</option>
+                            <option value="pastel" data-i18n="colorSchemes.pastel">Pastel</option>
+                            <option value="monochrome" data-i18n="colorSchemes.monochrome">Monochrome</option>
+                            <option value="custom" data-i18n="colorSchemes.custom">🎨 Custom Palette</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="colorPaletteGroup" style="display: none;">
+                        <label>
+                            <i class="fas fa-palette"></i>
+                            <span data-i18n="advanced.customColors">Custom Colors</span>
+                        </label>
+                        <div class="color-palette" id="colorPalette">
+                            <!-- Color swatches will be dynamically added here -->
+                        </div>
+                        <button class="btn btn-secondary btn-small" id="resetColorsBtn">
+                            <i class="fas fa-undo"></i>
+                            <span data-i18n="advanced.resetColors">Reset to Default</span>
+                        </button>
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            <i class="fas fa-sort"></i>
+                            <span data-i18n="advanced.sortData">Sort Data</span>
+                        </label>
+                        <div class="custom-select-wrapper" id="sortDataWrapper">
+                            <button type="button" class="custom-select-trigger" id="sortDataTrigger">
+                                <i class="fas fa-sort-amount-down-alt"></i>
+                                <span data-i18n="sortOptions.none">Original Order</span>
+                                <i class="fas fa-chevron-down" style="margin-left: auto;"></i>
+                            </button>
+                            <div class="custom-select-dropdown" id="sortDataDropdown" style="display: none;">
+                                <div class="custom-select-group">
+                                    <div class="custom-select-option" data-value="none">
+                                        <i class="fas fa-ban"></i>
+                                        <span data-i18n="sortOptions.none">Original Order</span>
+                                    </div>
+                                    <div class="custom-select-option" data-value="asc">
+                                        <i class="fas fa-sort-amount-down-alt"></i>
+                                        <span data-i18n="sortOptions.asc">Values (Low to High)</span>
+                                    </div>
+                                    <div class="custom-select-option" data-value="desc">
+                                        <i class="fas fa-sort-amount-up-alt"></i>
+                                        <span data-i18n="sortOptions.desc">Values (High to Low)</span>
+                                    </div>
+                                    <div class="custom-select-option" data-value="label-asc">
+                                        <i class="fas fa-sort-alpha-down"></i>
+                                        <span data-i18n="sortOptions.labelAsc">Labels (A to Z)</span>
+                                    </div>
+                                    <div class="custom-select-option" data-value="label-desc">
+                                        <i class="fas fa-sort-alpha-up-alt"></i>
+                                        <span data-i18n="sortOptions.labelDesc">Labels (Z to A)</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <input type="hidden" id="sortData" value="none">
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            <i class="fas fa-balance-scale"></i>
+                            <span data-i18n="advanced.scaleType">Scale Type</span>
+                        </label>
+                        <div class="custom-select-wrapper" id="scaleTypeWrapper">
+                            <button type="button" class="custom-select-trigger" id="scaleTypeTrigger">
+                                <i class="fas fa-chart-line"></i>
+                                <span data-i18n="scaleOptions.linear">Linear (Default)</span>
+                                <i class="fas fa-chevron-down" style="margin-left: auto;"></i>
+                            </button>
+                            <div class="custom-select-dropdown" id="scaleTypeDropdown" style="display: none;">
+                                <div class="custom-select-group">
+                                    <div class="custom-select-option" data-value="linear">
+                                        <i class="fas fa-chart-line"></i>
+                                        <span data-i18n="scaleOptions.linear">Linear (Default)</span>
+                                    </div>
+                                    <div class="custom-select-option" data-value="dual-axis">
+                                        <i class="fas fa-columns"></i>
+                                        <span data-i18n="scaleOptions.dualAxis">Dual Axis (for 2 datasets)</span>
+                                    </div>
+                                    <div class="custom-select-option" data-value="logarithmic">
+                                        <i class="fas fa-chart-line"></i>
+                                        <span data-i18n="scaleOptions.logarithmic">Logarithmic</span>
+                                    </div>
+                                    <div class="custom-select-option" data-value="percentage">
+                                        <i class="fas fa-percent"></i>
+                                        <span data-i18n="scaleOptions.percentage">Percentage of Max</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <input type="hidden" id="scaleType" value="linear">
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            <i class="fas fa-cut"></i>
+                            <span data-i18n="advanced.dataLimit">Data Limit</span>
+                        </label>
+                        <input type="number" id="dataLimit" class="form-input" min="1" max="100" value="50">
+                    </div>
+
+                    <div class="checkbox-group">
+                        <label class="checkbox">
+                            <input type="checkbox" id="showGrid" checked>
+                            <i class="fas fa-border-all"></i>
+                            <span data-i18n="advanced.showGrid">Show Grid</span>
+                        </label>
+                        <label class="checkbox">
+                            <input type="checkbox" id="showLegend" checked>
+                            <i class="fas fa-list"></i>
+                            <span data-i18n="advanced.showLegend">Show Legend</span>
+                        </label>
+                        <label class="checkbox">
+                            <input type="checkbox" id="showValues">
+                            <i class="fas fa-percent"></i>
+                            <span data-i18n="advanced.showValues">Show Values</span>
+                        </label>
+                    </div>
+
+                    <label class="checkbox">
+                        <input type="checkbox" id="abbreviateNumbers" checked>
+                        <i class="fas fa-compress-alt"></i>
+                        <span data-i18n="advanced.abbreviateNumbers">Abbreviate large numbers (K, M, B)</span>
+                    </label>
+
+                    <!-- Stacked/Grouped option for bar charts -->
+                    <div id="barOptions" class="form-group">
+                        <label>
+                            <i class="fas fa-layer-group"></i>
+                            <span data-i18n="advanced.barStyle">Bar Style</span>
+                        </label>
+                        <select id="barStyle" class="form-select">
+                            <option value="group" data-i18n="barStyles.grouped">Grouped</option>
+                            <option value="stacked" data-i18n="barStyles.stacked">Stacked</option>
+                        </select>
+                    </div>
+
+                    <div id="columnOptions" class="form-group">
+                        <label>
+                            <i class="fas fa-columns"></i>
+                            <span data-i18n="advanced.columnStyle">Column Style</span>
+                        </label>
+                        <select id="columnStyle" class="form-select">
+                            <option value="grouped" data-i18n="barStyles.grouped">Grouped Columns</option>
+                            <option value="stacked" data-i18n="barStyles.stacked">Stacked Columns</option>
+                            <option value="percentage" data-i18n="barStyles.percentage">100% Stacked</option>
+                        </select>
+                    </div>
+
+                    <div id="columnWidthOption" class="form-group">
+                        <label>
+                            <i class="fas fa-arrows-alt-h"></i>
+                            <span data-i18n="advanced.columnWidth">Column Width</span>
+                        </label>
+                        <input type="range" id="columnWidth" class="form-range" min="0.1" max="0.9" step="0.1" value="0.7">
+                    </div>
+                </div>
+
+                <button class="btn btn-primary btn-large" id="generateBtn" disabled>
+                    <i class="fas fa-magic"></i>
+                    <span data-i18n="upload.generateChart">Generate Chart</span>
+                </button>
+
+                <div id="errorMessage" class="error-message hidden">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span></span>
+                </div>
+            </div>
+
+            <!-- Info Card -->
+            <div class="info-card">
+                <h3>
+                    <i class="fas fa-info-circle"></i>
+                    <span data-i18n="info.title">Supported File Formats</span>
+                </h3>
+                <p data-i18n="info.description">Upload any of these formats and start visualizing:</p>
+                
+                <div class="format-examples">
+                    <div class="format-item">
+                        <h4>
+                            <i class="fas fa-file-csv" style="color: #22c55e;"></i>
+                            <span data-i18n="formats.csv">CSV (Comma-separated)</span>
+                        </h4>
+                        <div class="code-block">
+                            <pre>Date,Downloads,Uninstalls,Revenue
+2026-02-27,3876,10,125
+2026-02-26,3865,55,118
+2026-02-25,3845,15,112</pre>
+                        </div>
+                    </div>
+
+                    <div class="format-item">
+                        <h4>
+                            <i class="fas fa-file-excel" style="color: #3b82f6;"></i>
+                            <span data-i18n="formats.excel">Excel (.xlsx, .xls)</span>
+                        </h4>
+                        <p class="text-muted" data-i18n="formats.excelDesc">Upload Excel files directly - first sheet will be used</p>
+                    </div>
+
+                    <div class="format-item">
+                        <h4>
+                            <i class="fas fa-file-alt" style="color: #f59e0b;"></i>
+                            <span data-i18n="formats.tsv">TSV (Tab-separated)</span>
+                        </h4>
+                        <div class="code-block">
+                            <pre>Date&#9;Product&#9;Sales&#9;Quantity
+2026-01-15&#9;Laptop&#9;12500&#9;5
+2026-01-15&#9;Mouse&#9;450&#9;15
+2026-01-16&#9;Keyboard&#9;890&#9;8</pre>
+                        </div>
+                        <p class="text-muted"><small data-i18n="formats.tsvNote">(Tabs shown as arrows)</small></p>
+                    </div>
+
+                    <div class="format-item">
+                        <h4>
+                            <i class="fas fa-file-alt" style="color: #ec4899;"></i>
+                            <span data-i18n="formats.european">European CSV (Semicolon)</span>
+                        </h4>
+                        <div class="code-block">
+                            <pre>Date;Product;Sales;Quantity
+15/01/2026;Laptop;12500,50;5
+15/01/2026;Mouse;450,75;15
+16/01/2026;Keyboard;890,20;8</pre>
+                        </div>
+                        <p class="text-muted"><small data-i18n="formats.europeanDesc">Uses semicolons and commas as decimals</small></p>
+                    </div>
+
+                    <div class="format-item">
+                        <h4>
+                            <i class="fas fa-file-alt" style="color: #a855f7;"></i>
+                            <span data-i18n="formats.pipe">Pipe-delimited (.txt)</span>
+                        </h4>
+                        <div class="code-block">
+                            <pre>Date|Region|Sales|Units
+2026-01-15|North|45200|125
+2026-01-15|South|38700|98
+2026-01-16|East|52300|145</pre>               
+                        </div>
+                    </div>
+                </div>
+
+                <div class="features-list">
+                    <h4>
+                        <i class="fas fa-star"></i>
+                        <span data-i18n="info.features">Features</span>
+                    </h4>
+                    <ul>
+                        <li>
+                            <i class="fas fa-check-circle" style="color: var(--success);"></i>
+                            <span data-i18n="info.feature1">Pick any column for X-axis</span>
+                        </li>
+                        <li>
+                            <i class="fas fa-check-circle" style="color: var(--success);"></i>
+                            <span data-i18n="info.feature2">Select multiple columns for Y-axis</span>
+                        </li>
+                        <li>
+                            <i class="fas fa-check-circle" style="color: var(--success);"></i>
+                            <span data-i18n="info.feature3">Compare multiple datasets</span>
+                        </li>
+                        <li>
+                            <i class="fas fa-check-circle" style="color: var(--success);"></i>
+                            <span data-i18n="info.feature4">Auto-detects delimiter (comma, tab, semicolon, pipe)</span>
+                        </li>
+                        <li>
+                            <i class="fas fa-check-circle" style="color: var(--success);"></i>
+                            <span data-i18n="info.feature5">Handles European number formats</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Chart Section -->
+        <section id="chartSection" class="chart-section hidden">
+            <div class="chart-header">
+                <h2>
+                    <i class="fas fa-chart-line"></i>
+                    <span data-i18n="chart.yourChart">Your Chart</span>
+                </h2>
+                <div class="chart-actions">
+                    <!-- Download button with dropdown -->
+                    <div class="btn-dropdown-wrapper">
+                        <button class="btn btn-icon" id="downloadPngBtn" data-i18n-title="chart.download" title="Download">
+                            <i class="fas fa-download"></i>
+                        </button>
+                        <div class="btn-dropdown" id="downloadDropdown">
+                            <!-- PNG Options -->
+                            <div class="dropdown-section-header">
+                                <i class="fas fa-image"></i>
+                                <span data-i18n="download.image">Image (PNG)</span>
+                            </div>
+                            <div class="dropdown-item" data-quality="compressed">
+                                <i class="fas fa-compress"></i>
+                                <div class="dropdown-item-content">
+                                    <span class="dropdown-title" data-i18n="download.compressed">Compressed</span>
+                                    <span class="dropdown-subtitle" data-i18n="download.compressedDesc">Quick share • ~200KB</span>
+                                </div>
+                            </div>
+                            <div class="dropdown-item" data-quality="standard">
+                                <i class="fas fa-file-image"></i>
+                                <div class="dropdown-item-content">
+                                    <span class="dropdown-title" data-i18n="download.standard">Standard</span>
+                                    <span class="dropdown-subtitle" data-i18n="download.standardDesc">Presentation • ~500KB</span>
+                                </div>
+                                <i class="fas fa-star dropdown-badge"></i>
+                            </div>
+                            <div class="dropdown-item" data-quality="high">
+                                <i class="fas fa-images"></i>
+                                <div class="dropdown-item-content">
+                                    <span class="dropdown-title" data-i18n="download.high">High Quality</span>
+                                    <span class="dropdown-subtitle" data-i18n="download.highDesc">Print ready • ~1MB</span>
+                                </div>
+                            </div>
+                            <div class="dropdown-item" data-quality="ultra">
+                                <i class="fas fa-photo-video"></i>
+                                <div class="dropdown-item-content">
+                                    <span class="dropdown-title" data-i18n="download.ultra">Ultra HD</span>
+                                    <span class="dropdown-subtitle" data-i18n="download.ultraDesc">Poster size • ~2-3MB</span>
+                                </div>
+                            </div>
+                            
+                            <!-- Divider -->
+                            <div class="dropdown-divider"></div>
+                            
+                            <!-- Data Export Options -->
+                            <div class="dropdown-section-header">
+                                <i class="fas fa-table"></i>
+                                <span data-i18n="download.dataExport">Data Export</span>
+                            </div>
+                            <div class="dropdown-item" data-export="excel">
+                                <i class="fas fa-file-excel"></i>
+                                <div class="dropdown-item-content">
+                                    <span class="dropdown-title" data-i18n="download.excel">Excel Spreadsheet</span>
+                                    <span class="dropdown-subtitle" data-i18n="download.excelDesc">Data + Info • .xlsx</span>
+                                </div>
+                            </div>
+                            <div class="dropdown-item" data-export="csv">
+                                <i class="fas fa-file-csv"></i>
+                                <div class="dropdown-item-content">
+                                    <span class="dropdown-title" data-i18n="download.csv">CSV Data</span>
+                                    <span class="dropdown-subtitle" data-i18n="download.csvDesc">Raw data • .csv</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button class="btn btn-icon" id="changeTypeBtn" data-i18n-title="chart.changeType" title="Change Type">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                    <button class="btn btn-icon" id="newChartBtn" data-i18n-title="chart.newChart" title="New Chart">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="chart"></canvas>
+            </div>
+
+            <!-- Dataset Legend -->
+            <div id="datasetLegend" class="dataset-legend"></div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <i class="fas fa-database"></i>
+                    <div>
+                        <span class="stat-label" data-i18n="chart.dataPoints">Data Points</span>
+                        <span class="stat-value" id="statPoints">0</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-calculator"></i>
+                    <div>
+                        <span class="stat-label" data-i18n="chart.datasets">Datasets</span>
+                        <span class="stat-value" id="statDatasets">0</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-chart-line"></i>
+                    <div>
+                        <span class="stat-label" data-i18n="chart.xAxis">X-Axis</span>
+                        <span class="stat-value" id="statXAxis">-</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Paste Modal -->
+    <div id="pasteModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>
+                    <i class="fas fa-paste"></i>
+                    <span data-i18n="modal.paste.title">Paste/Type Data</span>
+                </h3>
+                <button class="modal-close" id="closePasteModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <textarea id="pasteText" class="paste-textarea" rows="8" data-i18n-placeholder="modal.paste.placeholder" placeholder="Paste/Type your data here..."></textarea>
+                <div class="modal-actions">
+                    <button class="btn btn-primary" id="processPasteBtn">
+                        <i class="fas fa-check"></i>
+                        <span data-i18n="modal.paste.submit">Submit</span>
+                    </button>
+                    <button class="btn btn-secondary" id="cancelPasteBtn">
+                        <i class="fas fa-times"></i>
+                        <span data-i18n="modal.paste.cancel">Cancel</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Change Type Modal -->
+    <div id="typeModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>
+                    <i class="fas fa-sync-alt"></i>
+                    <span data-i18n="modal.changeType.title">Change Chart Type</span>
+                </h3>
+                <button class="modal-close" id="closeTypeModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="chart-type-category">
+                    <h4>
+                        <i class="fas fa-chart-bar"></i>
+                        <span data-i18n="chartTypes.vertical">Vertical Charts</span>
+                    </h4>
+                    <div class="chart-type-grid">
+                        <button class="type-option" data-type="bar">
+                            <i class="fas fa-chart-bar"></i>
+                            <span data-i18n="chartTypes.bar">Bar</span>
+                            <small data-i18n="chartTypes.barDesc">Vertical bars</small>
+                        </button>
+                        <button class="type-option" data-type="line">
+                            <i class="fas fa-chart-line"></i>
+                            <span data-i18n="chartTypes.line">Line</span>
+                            <small data-i18n="chartTypes.lineDesc">Trend lines</small>
+                        </button>
+                        <button class="type-option" data-type="area">
+                            <i class="fas fa-chart-area"></i>
+                            <span data-i18n="chartTypes.area">Area</span>
+                            <small data-i18n="chartTypes.areaDesc">Filled line</small>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="chart-type-category">
+                    <h4>
+                        <i class="fas fa-chart-bar"></i>
+                        <span data-i18n="chartTypes.horizontal">Horizontal Charts</span>
+                    </h4>
+                    <div class="chart-type-grid">
+                        <button class="type-option" data-type="horizontalBar">
+                            <i class="fas fa-chart-bar" style="transform: scale(1,-1);"></i>
+                            <span data-i18n="chartTypes.horizontalBar">Horizontal Bar</span>
+                            <small data-i18n="chartTypes.horizontalBarDesc">Bars sideways</small>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="chart-type-category">
+                    <h4>
+                        <i class="fas fa-chart-pie"></i>
+                        <span data-i18n="chartTypes.circular">Circular Charts</span>
+                    </h4>
+                    <div class="chart-type-grid">
+                        <button class="type-option" data-type="pie">
+                            <i class="fas fa-chart-pie"></i>
+                            <span data-i18n="chartTypes.pie">Pie</span>
+                            <small data-i18n="chartTypes.pieDesc">Parts of a whole</small>
+                        </button>
+                        <button class="type-option" data-type="doughnut">
+                            <i class="fas fa-circle-notch"></i>
+                            <span data-i18n="chartTypes.doughnut">Doughnut</span>
+                            <small data-i18n="chartTypes.doughnutDesc">Ring chart</small>
+                        </button>
+                        <button class="type-option" data-type="polarArea">
+                            <i class="fas fa-dot-circle"></i>
+                            <span data-i18n="chartTypes.polarArea">Polar Area</span>
+                            <small data-i18n="chartTypes.polarAreaDesc">Radial sectors</small>
+                        </button>
+                        <button class="type-option" data-type="radar">
+                            <i class="fas fa-bullseye"></i>
+                            <span data-i18n="chartTypes.radar">Radar</span>
+                            <small data-i18n="chartTypes.radarDesc">Spider chart</small>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="chart-type-category">
+                    <h4>
+                        <i class="fas fa-chart-bar"></i>
+                        <span data-i18n="chartTypes.statistical">Statistical Charts</span>
+                    </h4>
+                    <div class="chart-type-grid">
+                        <button class="type-option" data-type="scatter">
+                            <i class="fas fa-dot-circle"></i>
+                            <span data-i18n="chartTypes.scatter">Scatter</span>
+                            <small data-i18n="chartTypes.scatterDesc">Correlation</small>
+                        </button>
+                        <button class="type-option" data-type="bubble">
+                            <i class="fas fa-bullseye"></i>
+                            <span data-i18n="chartTypes.bubble">Bubble</span>
+                            <small data-i18n="chartTypes.bubbleDesc">3 dimensions</small>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="locales.js"></script>
+    <script src="app.js"></script>
+    <script src="xlsx.full.min.js"></script>
+    <script src="auto-chart.js"></script>
+</body>
+</html>

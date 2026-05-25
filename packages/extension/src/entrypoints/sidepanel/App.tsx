@@ -1,10 +1,12 @@
 import {
 	AlertTriangle,
+	ArrowLeft,
 	CheckCircle2,
 	Download,
 	FileDown,
 	Globe,
 	History,
+	Home,
 	LayoutGrid,
 	MousePointer2,
 	Send,
@@ -19,6 +21,7 @@ import { ConversationSelector } from '@/components/ConversationSelector'
 import { DataTableView } from '@/components/DataTableView'
 import { HistoryDetail } from '@/components/HistoryDetail'
 import { HistoryList } from '@/components/HistoryList'
+import { HomeNav, type SubModule } from '@/components/HomeNav'
 import { QuickExtractButton } from '@/components/QuickExtractButton'
 import { SessionExportButton } from '@/components/SessionExportButton'
 import { SmartProbeButton } from '@/components/SmartProbeButton'
@@ -44,7 +47,9 @@ import { TabsController } from '../../agent/TabsController'
 import { useAgent } from '../../agent/useAgent'
 
 type View =
+	| { name: 'home' }
 	| { name: 'chat' }
+	| { name: 'chartmaker' }
 	| { name: 'config' }
 	| { name: 'history' }
 	| { name: 'history-detail'; sessionId: string }
@@ -138,7 +143,7 @@ function truncateUrl(url: string, maxLen = 40): string {
 }
 
 export default function App() {
-	const [view, setView] = useState<View>({ name: 'chat' })
+	const [view, setView] = useState<View>({ name: 'home' })
 	const [inputValue, setInputValue] = useState('')
 	const historyRef = useRef<HTMLDivElement>(null)
 	const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -232,6 +237,18 @@ export default function App() {
 		},
 		[inputValue, runTask]
 	)
+
+	const handleSelectSubModule = useCallback((mod: SubModule) => {
+		if (mod === 'page-analyzer') {
+			setView({ name: 'chat' })
+		} else if (mod === 'chart-expert') {
+			setView({ name: 'chartmaker' })
+		}
+	}, [])
+
+	const handleGoHome = useCallback(() => {
+		setView({ name: 'home' })
+	}, [])
 
 	const handleStop = useCallback(() => {
 		console.log('[SidePanel] Stopping task...')
@@ -521,6 +538,37 @@ export default function App() {
 
 	// --- View routing ---
 
+	if (view.name === 'home') {
+		return <HomeNav onSelect={handleSelectSubModule} />
+	}
+
+	if (view.name === 'chartmaker') {
+		return (
+			<div className="flex flex-col h-screen bg-background">
+				<header className="flex items-center gap-2 border-b px-3 py-2">
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						onClick={handleGoHome}
+						className="cursor-pointer"
+						aria-label="返回首页"
+						title="返回首页"
+					>
+						<Home className="size-4" />
+					</Button>
+					<span className="text-sm font-medium text-foreground">图表制作专家</span>
+				</header>
+				<main className="flex-1">
+					<iframe
+						src={chrome.runtime.getURL('chartmaker/index.html')}
+						className="w-full h-full border-0"
+						title="图表制作专家"
+					/>
+				</main>
+			</div>
+		)
+	}
+
 	if (view.name === 'config') {
 		return (
 			<ConfigPanel
@@ -580,6 +628,16 @@ export default function App() {
 			{/* Header — logo + conversation + nav only */}
 			<header className="flex items-center justify-between border-b px-3 py-2">
 				<div className="flex items-center gap-2 min-w-0">
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						onClick={handleGoHome}
+						className="cursor-pointer shrink-0"
+						aria-label="返回首页"
+						title="返回首页"
+					>
+						<Home className="size-3.5" />
+					</Button>
 					<Logo className="size-5 shrink-0" />
 					<ConversationSelector
 						conversation={conversation}
