@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>My Sidepanel</title>
+    <style>
+      /* CSS变量定义 - 浅色主题 */
+      :root {
+        --bg-primary: #f4f4f4;
+        --bg-secondary: #ffffff;
+        --bg-tertiary: #f8f9fa;
+        --text-primary: #333333;
+        --text-secondary: #6c757d;
+        --text-muted: #666666;
+        --border-color: #e1e5e9;
+        --border-hover: #b8c5d1;
+        --shadow-light: rgba(0, 0, 0, 0.1);
+        --shadow-medium: rgba(0, 0, 0, 0.15);
+        --shadow-dark: rgba(0, 0, 0, 0.3);
+        --btn-primary: #007bff;
+        --btn-primary-hover: #0056b3;
+        --btn-success: #28a745;
+        --btn-danger: #dc3545;
+        --btn-danger-hover: #c82333;
+        --btn-warning: #ffc107;
+        --btn-purple: #6f42c1;
+        --btn-gray: #6c757d;
+        --btn-gray-hover: #5a6268;
+        --btn-disabled: #cccccc;
+        --warning-bg: #fff3cd;
+        --warning-text: #856404;
+        --warning-border: #ffeaa7;
+        --focus-shadow: rgba(0, 123, 255, 0.1);
+
+        /* 输入框专用变量 */
+        --input-bg: #ffffff;
+        --input-border: #e1e5e9;
+        --input-border-hover: #b8c5d1;
+        --input-border-focus: #007bff;
+        --input-text: #333333;
+        --input-placeholder: #6c757d;
+        --input-focus-shadow: rgba(0, 123, 255, 0.15);
+      }
+
+      /* CSS变量定义 - 深色主题 */
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg-primary: #1a1a1a;
+          --bg-secondary: #2d2d2d;
+          --bg-tertiary: #3a3a3a;
+          --text-primary: #ffffff;
+          --text-secondary: #b0b0b0;
+          --text-muted: #888888;
+          --border-color: #404040;
+          --border-hover: #606060;
+          --shadow-light: rgba(255, 255, 255, 0.1);
+          --shadow-medium: rgba(255, 255, 255, 0.15);
+          --shadow-dark: rgba(0, 0, 0, 0.5);
+          --btn-primary: #0d6efd;
+          --btn-primary-hover: #0b5ed7;
+          --btn-success: #198754;
+          --btn-danger: #dc3545;
+          --btn-danger-hover: #bb2d3b;
+          --btn-warning: #fd7e14;
+          --btn-purple: #6f42c1;
+          --btn-gray: #6c757d;
+          --btn-gray-hover: #5a6268;
+          --btn-disabled: #495057;
+          --warning-bg: #664d03;
+          --warning-text: #ffecb5;
+          --warning-border: #997404;
+          --focus-shadow: rgba(13, 110, 253, 0.25);
+
+          /* 深色主题下的输入框优化变量 */
+          --input-bg: #2a2a2a;
+          --input-border: #4a4a4a;
+          --input-border-hover: #5a5a5a;
+          --input-border-focus: #0d6efd;
+          --input-text: #ffffff;
+          --input-placeholder: #9ca3af;
+          --input-focus-shadow: rgba(13, 110, 253, 0.2);
+        }
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        background-color: var(--bg-primary);
+        color: var(--text-primary);
+        margin: 0;
+        padding: 20px;
+        padding-bottom: 80px;
+        /* 为固定工具栏留出空间 */
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+        transition: background-color 0.3s ease, color 0.3s ease;
+      }
+
+      /* 主按钮容器 */
+      .button-container {
+        display: flex;
+        flex-direction: row;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+        width: 100%;
+        gap: 12px;
+      }
+
+      /* 小工具栏样式 */
+      .toolbar {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 12px;
+        background: rgba(248, 250, 252, 0.15);
+        border-top: 1px solid rgba(226, 232, 240, 0.3);
+        backdrop-filter: blur(12px) saturate(180%);
+        -webkit-backdrop-filter: blur(12px) saturate(180%);
+        box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
+        z-index: 1000;
+        /* 新增：为回到顶部按钮预留固定空间 */
+        justify-content: space-between;
+      }
+
+      .toolbar-left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 1;
+      }
+
+      .toolbar-right {
+        display: flex;
+        align-items: center;
+        /* 固定宽度，避免显示隐藏时影响布局 */
+        width: 40px;
+        justify-content: flex-end;
+      }
+
+      .toolbar-btn {
+        background: linear-gradient(135deg, #ffffff, #f8fafc);
+        color: #475569;
+        border: 1px solid #e2e8f0;
+        padding: 4px 6px;
+        /* 缩小内边距 */
+        margin: 0;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        /* 缩小图标和文字间距 */
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        height: 24px;
+        /* 缩小高度 */
+        min-width: 24px;
+        /* 缩小最小宽度 */
+        max-width: 32px;
+        /* 限制最大宽度 */
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      }
+
+      .toolbar-btn .icon {
+        font-size: 12px;
+        /* 缩小图标大小 */
+        margin-bottom: 0;
+        filter: none;
+      }
+
+      /* 为复制和清空按钮添加特定样式 */
+      .toolbar-btn#copyBtn,
+      .toolbar-btn#clearBtn {
+        padding: 3px 5px;
+        /* 进一步缩小这两个按钮的内边距 */
+        min-width: 22px;
+        max-width: 28px;
+      }
+
+      .toolbar-btn#copyBtn .icon,
+      .toolbar-btn#clearBtn .icon {
+        font-size: 11px;
+        /* 进一步缩小这两个按钮的图标 */
+      }
+
+      .toolbar-btn:hover:not(:disabled) {
+        background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+        border-color: #cbd5e1;
+        transform: translateY(-1px);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+
+      .toolbar-btn:active:not(:disabled) {
+        transform: translateY(0);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      }
+
+      .toolbar-btn:disabled {
+        background: #f8fafc;
+        color: #cbd5e1;
+        border-color: #f1f5f9;
+        cursor: not-allowed;
+        opacity: 0.6;
+        transform: none;
+        box-shadow: none;
+      }
+
+      .toolbar-btn .icon {
+        font-size: 14px;
+        margin-bottom: 0;
+        filter: none;
+      }
+
+      .toolbar-btn.copy-btn {
+        background: linear-gradient(135deg, #ffffff, #f8fafc);
+      }
+
+      .toolbar-btn.copy-btn:hover:not(:disabled) {
+        background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+        border-color: #93c5fd;
+        color: #1d4ed8;
+        box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2);
+      }
+
+      .toolbar-btn.copy-btn:disabled {
+        background: #f8fafc;
+        color: #cbd5e1;
+        border-color: #f1f5f9;
+        cursor: not-allowed;
+        opacity: 0.6;
+      }
+
+      /* 复选框样式优化 */
+      .toolbar-checkbox {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.6);
+        /* 复选框也更透明 */
+        border: 1px solid rgba(226, 232, 240, 0.4);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+
+      .toolbar-checkbox:hover {
+        background: rgba(255, 255, 255, 0.8);
+        border-color: rgba(59, 130, 246, 0.4);
+      }
+
+      .toolbar-checkbox input[type="checkbox"] {
+        width: 14px;
+        height: 14px;
+        margin: 0;
+        cursor: pointer;
+        accent-color: #007bff;
+      }
+
+      .checkbox-label {
+        font-size: 10px;
+        font-weight: 600;
+        color: #475569;
+        transition: color 0.2s ease;
+      }
+
+      .toolbar-checkbox input[type="checkbox"]:checked + .checkbox-label {
+        color: #007bff;
+      }
+
+      /* 深色主题下的复选框样式 */
+      @media (prefers-color-scheme: dark) {
+        .toolbar-checkbox {
+          background: rgba(45, 45, 45, 0.6);
+          border-color: rgba(64, 64, 64, 0.4);
+          color: #e2e8f0;
+        }
+
+        .toolbar-checkbox:hover {
+          background: rgba(55, 65, 81, 0.8);
+          border-color: rgba(59, 130, 246, 0.5);
+        }
+
+        .checkbox-label {
+          color: #e2e8f0;
+        }
+
+        .toolbar-checkbox input[type="checkbox"]:checked + .checkbox-label {
+          color: #0d6efd;
+        }
+      }
+
+      /* 拖拽区域样式 */
+      #dragDropArea {
+        transition: all 0.3s ease;
+      }
+
+      #dragDropArea:hover {
+        border-color: var(--btn-primary);
+        background: var(--bg-tertiary);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px var(--shadow-light);
+      }
+
+      #dragDropArea.drag-over {
+        border-color: var(--btn-success);
+        background: linear-gradient(135deg, var(--bg-tertiary), rgba(40, 167, 69, 0.1));
+        transform: scale(1.02);
+        box-shadow: 0 6px 20px rgba(40, 167, 69, 0.2);
+      }
+
+      #dragDropArea.drag-over .drag-icon {
+        transform: scale(1.2);
+        color: var(--btn-success) !important;
+      }
+
+      /* 深色主题下的拖拽区域样式 */
+      @media (prefers-color-scheme: dark) {
+        #dragDropArea.drag-over {
+          background: linear-gradient(135deg, var(--bg-tertiary), rgba(25, 135, 84, 0.15));
+        }
+      }
+
+      /* 主按钮样式 */
+      button {
+        background-color: var(--btn-primary);
+        color: white;
+        border: none;
+        width: 88px;
+        height: 88px;
+        margin: 0;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 500;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        position: relative;
+        overflow: hidden;
+      }
+
+      button::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(255, 255, 255, 0.1);
+        opacity: 0;
+        transition: opacity 0.2s ease;
+      }
+
+      button:hover::before {
+        opacity: 1;
+      }
+
+      button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+      }
+
+      button:active {
+        transform: translateY(0);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+
+      button:disabled {
+        background-color: var(--btn-disabled);
+        color: #9ca3af;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      }
+
+      button:disabled::before {
+        display: none;
+      }
+
+      #toggleBtn {
+        background: linear-gradient(135deg, var(--btn-success), #059669);
+      }
+
+      #toggleBtn.recording {
+        background: linear-gradient(135deg, var(--btn-danger), #dc2626);
+      }
+
+      #exportBtn {
+        background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+        color: white;
+        border: none;
+        width: 88px;
+        height: 88px;
+        margin: 0;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 500;
+        box-shadow: 0 4px 16px rgba(59, 130, 246, 0.25);
+        position: relative;
+        overflow: hidden;
+      }
+
+      #exportBtn::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(255, 255, 255, 0.15);
+        opacity: 0;
+        transition: opacity 0.2s ease;
+      }
+
+      #exportBtn:hover::before {
+        opacity: 1;
+      }
+
+      #exportBtn:hover {
+        background: linear-gradient(135deg, #2563eb, #1e40af);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(59, 130, 246, 0.35);
+      }
+
+      #exportBtn:active {
+        transform: translateY(0);
+        box-shadow: 0 4px 16px rgba(59, 130, 246, 0.25);
+      }
+
+      #exportBtn:disabled {
+        background: linear-gradient(135deg, #e5e7eb, #d1d5db);
+        color: #9ca3af;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      }
+
+      #exportBtn:disabled::before {
+        display: none;
+      }
+
+      #harToggleBtn {
+        background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        color: white;
+        border: none;
+        width: 88px;
+        height: 88px;
+        margin: 0;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 500;
+        box-shadow: 0 4px 16px rgba(14, 165, 233, 0.25);
+        position: relative;
+        overflow: hidden;
+      }
+
+      #harToggleBtn::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(255, 255, 255, 0.15);
+        opacity: 0;
+        transition: opacity 0.2s ease;
+      }
+
+      #harToggleBtn:hover::before {
+        opacity: 1;
+      }
+
+      #harToggleBtn:hover {
+        background: linear-gradient(135deg, #0284c7, #0369a1);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(14, 165, 233, 0.35);
+      }
+
+      #harToggleBtn:active {
+        transform: translateY(0);
+        box-shadow: 0 4px 16px rgba(14, 165, 233, 0.25);
+      }
+
+      #harToggleBtn.recording {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        animation: recordingPulse 2s infinite;
+      }
+
+      #harToggleBtn.recording:hover {
+        background: linear-gradient(135deg, #dc2626, #b91c1c);
+      }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+      }
+
+      @keyframes recordingPulse {
+        0%, 100% { box-shadow: 0 4px 16px rgba(239, 68, 68, 0.25); }
+        50% { box-shadow: 0 6px 25px rgba(239, 68, 68, 0.4), 0 0 20px rgba(239, 68, 68, 0.2); }
+      }
+
+      /* 深色主题下的HAR状态显示 */
+      @media (prefers-color-scheme: dark) {
+        #harStatus {
+          background: linear-gradient(135deg, #1e3a8a, #1e40af);
+          border-color: #3b82f6;
+          color: #dbeafe;
+        }
+
+        #harStats {
+          color: #93c5fd;
+        }
+
+        #harToggleBtn {
+          background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+        }
+
+        #harToggleBtn:hover {
+          background: linear-gradient(135deg, #1d4ed8, #1e40af);
+        }
+
+        #harToggleBtn.recording {
+          background: linear-gradient(135deg, #ef4444, #dc2626);
+        }
+
+        #harToggleBtn.recording:hover {
+          background: linear-gradient(135deg, #dc2626, #b91c1c);
+        }
+      }
+
+      .icon {
+        font-size: 28px;
+        margin-bottom: 6px;
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
+      }
+
+      ul {
+        list-style-type: none;
+        padding: 0;
+        width: 100%;
+        margin: 0;
+      }
+
+      li {
+        background-color: var(--bg-secondary);
+        color: var(--text-primary);
+        margin: 7px 0;
+        padding: 10px;
+        border-radius: 5px;
+        box-shadow: 0 1px 3px var(--shadow-light);
+        transition: background-color 0.3s ease, color 0.3s ease;
+      }
+
+      li.dragging {
+        opacity: 0.5;
+        transition: opacity 0.3s ease;
+      }
+
+      li.drag-over {
+        border: 2px dashed var(--btn-primary);
+        transition: border 0.3s ease;
+      }
+
+      .step-counter {
+        background-color: var(--bg-tertiary);
+        color: var(--text-secondary);
+        padding: 10px;
+        margin: 10px 0;
+        border-radius: 5px;
+        text-align: center;
+        font-size: 14px;
+        transition: background-color 0.3s ease, color 0.3s ease;
+      }
+
+      .step-counter.warning {
+        background-color: var(--warning-bg);
+        color: var(--warning-text);
+        border: 1px solid var(--warning-border);
+      }
+
+      #scrollToTopBtn {
+        transition: opacity 0.2s ease, visibility 0.2s ease;
+      }
+
+      #settingsBtn {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        width: 32px;
+        height: 32px;
+        background: linear-gradient(135deg, var(--btn-gray), #4b5563);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        z-index: 1001;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        margin: 0;
+      }
+
+      #settingsBtn:hover {
+        background: linear-gradient(135deg, var(--btn-gray-hover), #374151);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+      }
+
+      #settingsPanel {
+        position: fixed;
+        top: 50px;
+        right: 10px;
+        width: 250px;
+        background-color: var(--bg-secondary);
+        color: var(--text-primary);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        box-shadow: 0 4px 12px var(--shadow-medium);
+        padding: 20px;
+        z-index: 1000;
+        display: none;
+        transition: background-color 0.3s ease, color 0.3s ease;
+      }
+
+      .setting-item {
+        margin-bottom: 15px;
+      }
+
+      .setting-item label {
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        font-size: 14px;
+        color: var(--text-primary);
+        transition: color 0.3s ease;
+      }
+
+      .setting-item input[type="checkbox"] {
+        margin-right: 10px;
+        transform: scale(1.2);
+      }
+
+      .setting-item .description {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-top: 5px;
+        margin-left: 22px;
+        transition: color 0.3s ease;
+      }
+
+      #clearBtn {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        border: 1px solid rgba(220, 38, 38, 0.3);
+        box-shadow: 0 2px 8px rgba(239, 68, 68, 0.2);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      #clearBtn::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.2),
+          rgba(255, 255, 255, 0.1)
+        );
+        opacity: 0;
+        transition: opacity 0.3s ease;
+        border-radius: inherit;
+      }
+
+      #clearBtn:hover::before {
+        opacity: 1;
+      }
+
+      #clearBtn:hover {
+        background: linear-gradient(135deg, #dc2626, #b91c1c);
+        border-color: rgba(185, 28, 28, 0.4);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(239, 68, 68, 0.3),
+          0 4px 12px rgba(239, 68, 68, 0.2);
+      }
+
+      #clearBtn:active {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 16px rgba(239, 68, 68, 0.25);
+        background: linear-gradient(135deg, #b91c1c, #991b1b);
+      }
+
+      #clearBtn:disabled {
+        background: linear-gradient(135deg, #f3f4f6, #e5e7eb);
+        color: #9ca3af;
+        border: 1px solid rgba(156, 163, 175, 0.3);
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      }
+
+      #clearBtn:disabled::before {
+        display: none;
+      }
+
+      .char-counter {
+        font-size: 11px;
+        color: var(--text-secondary);
+        text-align: right;
+        margin-top: -8px;
+        margin-bottom: 8px;
+        transition: color 0.2s ease;
+      }
+
+      .char-counter.warning {
+        color: var(--btn-warning);
+      }
+
+      .char-counter.danger {
+        color: var(--btn-danger);
+      }
+
+      .step-title-input {
+        width: 100%;
+        padding: 12px 16px;
+        margin-bottom: 12px;
+        border: none;
+        border-bottom: 1px solid var(--input-border);
+        border-radius: 0;
+        font-size: 16px;
+        font-weight: 600;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+        background-color: var(--input-bg);
+        color: var(--input-text);
+        resize: none;
+        min-height: 44px;
+        line-height: 1.4;
+        transition: height 0.2s ease;
+        box-sizing: border-box;
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      .step-title-input:focus {
+        outline: none;
+        border-bottom-color: var(--input-border-focus);
+        border-bottom-width: 1.5px;
+        box-shadow: 0 1px 0 0 var(--input-focus-shadow);
+        background-color: var(--input-bg);
+        transform: translateY(-1px);
+      }
+
+      .step-title-input:hover {
+        border-bottom-color: var(--input-border-hover);
+        box-shadow: 0 0.5px 0 0 rgba(0, 0, 0, 0.1);
+      }
+
+      .step-title-input::placeholder {
+        color: var(--input-placeholder);
+        opacity: 0.8;
+        font-style: italic;
+      }
+
+      /* 专门优化回到顶部按钮背景色 */
+      #scrollToTopBtn {
+        background: rgba(156, 163, 175, 0.8) !important;
+        /* 灰白色 */
+        color: #ffffff !important;
+      }
+
+      #scrollToTopBtn:hover {
+        background: rgba(255, 255, 255, 0.9) !important;
+        /* 白色 */
+        color: #374151 !important;
+        /* 深色文字确保对比度 */
+      }
+
+      /* 深色主题下的额外优化 */
+      @media (prefers-color-scheme: dark) {
+        .toolbar {
+          background: rgba(30, 41, 59, 0.15);
+          /* 深色主题也更透明 */
+          border-top-color: rgba(51, 65, 85, 0.2);
+          box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.25),
+            0 -2px 8px rgba(0, 0, 0, 0.15);
+          color: #e2e8f0;
+        }
+
+        .toolbar-btn {
+          background: rgba(255, 255, 255, 0.6);
+          /* 按钮也更透明 */
+          color: #475569;
+          border: 1px solid rgba(226, 232, 240, 0.4);
+          padding: 4px 6px;
+          margin: 0;
+          border-radius: 8px;
+          cursor: pointer;
+          font-size: 11px;
+          font-weight: 500;
+          display: flex;
+          align-items: center;
+          gap: 2px;
+          transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+          height: 24px;
+          min-width: 24px;
+          max-width: 32px;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+        }
+
+        .toolbar-btn:hover:not(:disabled) {
+          background: linear-gradient(135deg, #475569, #334155);
+          border-color: #64748b;
+        }
+
+        .toolbar-btn:hover {
+          background: rgba(255, 255, 255, 0.8);
+          border-color: rgba(59, 130, 246, 0.4);
+          transform: translateY(-1px);
+          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+        }
+
+        .toolbar-btn:active {
+          transform: translateY(0);
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+        }
+
+        .toolbar-btn.copy-btn:hover:not(:disabled) {
+          background: linear-gradient(135deg, #1e3a8a, #1e40af);
+          border-color: #3b82f6;
+          color: #93c5fd;
+        }
+
+        /* 专门优化回到顶部按钮背景色 */
+        #scrollToTopBtn {
+          background: rgba(156, 163, 175, 0.8) !important;
+          /* 灰白色 */
+          color: #ffffff !important;
+        }
+
+        #scrollToTopBtn:hover {
+          background: rgba(255, 255, 255, 0.9) !important;
+          /* 白色 */
+          color: #374151 !important;
+          /* 深色文字确保对比度 */
+        }
+
+        .step-title-input {
+          background-color: var(--input-bg) !important;
+          color: var(--input-text) !important;
+          border: none !important;
+          border-bottom: 1px solid var(--input-border) !important;
+          box-shadow: none;
+          overflow: hidden !important;
+          resize: none !important;
+        }
+
+        .step-title-input:focus {
+          background-color: var(--input-bg) !important;
+          border-bottom-color: var(--input-border-focus) !important;
+          border-bottom-width: 1.5px !important;
+          box-shadow: 0 1px 0 0 var(--input-focus-shadow);
+        }
+
+        .step-title-input:hover {
+          border-bottom-color: var(--input-border-hover) !important;
+          box-shadow: 0 0.5px 0 0 rgba(255, 255, 255, 0.1);
+        }
+      }
+
+      /* 步骤图片样式 */
+      .step-image {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        margin: 0;
+        transition: all 0.3s ease;
+        border: 1px solid var(--border-color);
+        background-color: var(--bg-secondary);
+      }
+
+      .step-image:hover {
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        border-color: var(--border-hover);
+      }
+
+      /* 导出下拉菜单样式 */
+      .export-dropdown {
+        position: relative;
+        display: inline-block;
+      }
+
+      .dropdown-content {
+        display: none;
+        width: 160px;
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        background: linear-gradient(135deg, #ffffff, #fafbfc);
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.05);
+        z-index: 1000;
+        overflow: hidden;
+        backdrop-filter: blur(8px);
+        margin-top: 4px;
+      }
+
+      .export-dropdown.active .dropdown-content {
+        display: block;
+        animation: dropdownFadeIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      @keyframes dropdownFadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(-8px) scale(0.95);
+        }
+
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      .dropdown-item {
+        padding: 12px 16px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        font-size: 13px;
+        font-weight: 500;
+        color: #374151;
+        position: relative;
+      }
+
+      .dropdown-item::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: transparent;
+        transition: background 0.15s ease;
+      }
+
+      .dropdown-item:hover {
+        background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+        color: #1f2937;
+      }
+
+      .dropdown-item:hover::before {
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
+      }
+
+      .dropdown-item:active {
+        background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
+        transform: scale(0.98);
+      }
+
+      .dropdown-item .icon {
+        font-size: 16px;
+        margin-bottom: 0;
+        filter: none;
+      }
+
+      /* 禁用状态下的下拉菜单 */
+      .export-dropdown button:disabled + .dropdown-content {
+        display: none !important;
+      }
+
+      /* 深色主题下的图片优化 */
+      @media (prefers-color-scheme: dark) {
+        .step-image {
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+          border-color: var(--border-color);
+        }
+
+        .step-image:hover {
+          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+          border-color: var(--border-hover);
+        }
+
+        .dropdown-content {
+          background: linear-gradient(135deg, #1e293b, #0f172a);
+          border-color: #334155;
+        }
+
+        .dropdown-item {
+          color: #e2e8f0;
+        }
+
+        .dropdown-item:hover {
+          background: linear-gradient(135deg, #334155, #1e293b);
+          color: #f8fafc;
+        }
+      }
+
+      /* 为深色主题优化滚动条 */
+      @media (prefers-color-scheme: dark) {
+        ::-webkit-scrollbar {
+          width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+          background: var(--bg-primary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+          background: var(--border-color);
+          border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+          background: var(--border-hover);
+        }
+      }
+
+      /* AgentRunner对话框样式 */
+      .modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000;
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+      }
+
+      .modal-content {
+        background: var(--bg-secondary);
+        border-radius: 12px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        width: 90%;
+        max-width: 480px;
+        max-height: 90vh;
+        overflow: hidden;
+        animation: modalSlideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      @keyframes modalSlideIn {
+        from {
+          opacity: 0;
+          transform: translateY(-30px) scale(0.9);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      .modal-header {
+        padding: 20px 24px 16px;
+        border-bottom: 1px solid var(--border-color);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .modal-header h3 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .close-btn {
+        background: none;
+        border: none;
+        font-size: 24px;
+        cursor: pointer;
+        color: var(--text-secondary);
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+      }
+
+      .close-btn:hover {
+        background: var(--bg-tertiary);
+        color: var(--text-primary);
+      }
+
+      .modal-body {
+        padding: 24px;
+        max-height: 60vh;
+        overflow-y: auto;
+      }
+
+      .form-group {
+        margin-bottom: 20px;
+      }
+
+      .form-group label {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .form-input {
+        width: 100%;
+        padding: 12px 16px;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        font-size: 14px;
+        background: var(--input-bg);
+        color: var(--input-text);
+        transition: all 0.2s ease;
+        box-sizing: border-box;
+      }
+
+      .form-input:focus {
+        outline: none;
+        border-color: var(--btn-primary);
+        box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+      }
+
+      .form-textarea {
+        width: 100%;
+        padding: 12px 16px;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        font-size: 14px;
+        background: var(--input-bg);
+        color: var(--input-text);
+        transition: all 0.2s ease;
+        resize: vertical;
+        box-sizing: border-box;
+        font-family: inherit;
+      }
+
+      .form-textarea:focus {
+        outline: none;
+        border-color: var(--btn-primary);
+        box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+      }
+
+      .modal-footer {
+        padding: 16px 24px 24px;
+        border-top: 1px solid var(--border-color);
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+      }
+
+      .btn-primary {
+        background: linear-gradient(135deg, var(--btn-primary), #0056b3);
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        min-width: 80px;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: linear-gradient(135deg, #0056b3, #004085);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+      }
+
+      .btn-primary:disabled {
+        background: var(--btn-disabled);
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+      }
+
+      .btn-secondary {
+        background: var(--bg-tertiary);
+        color: var(--text-secondary);
+        border: 1px solid var(--border-color);
+        padding: 10px 20px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        min-width: 80px;
+      }
+
+      .btn-secondary:hover {
+        background: var(--border-color);
+        color: var(--text-primary);
+      }
+
+      /* 深色主题优化 */
+      @media (prefers-color-scheme: dark) {
+        .modal-content {
+          background: var(--bg-secondary);
+        }
+
+        .form-input:focus,
+        .form-textarea:focus {
+          box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.2);
+        }
+
+        .btn-secondary {
+          background: var(--bg-tertiary);
+          border-color: var(--border-color);
+        }
+
+        .btn-secondary:hover {
+          background: var(--border-hover);
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- 设置按钮 -->
+    <button id="settingsBtn" style="margin: 2px" title="设置">⚙️</button>
+
+
+
+    <!-- 按钮容器 -->
+    <div class="button-container">
+      <button id="toggleBtn">
+        <span class="icon">▶️</span>
+        开始录制
+      </button>
+      <button id="harToggleBtn">
+        <span class="icon">🌐</span>
+        HAR录制
+      </button>
+      <div class="export-dropdown">
+        <button id="exportBtn" disabled>
+          <span class="icon">📤</span>
+          导出
+        </button>
+        <div id="exportDropdown" class="dropdown-content">
+          <div class="dropdown-item" data-type="markdown">
+            <span class="icon">📝</span>
+            导出Markdown
+          </div>
+          <div class="dropdown-item" data-type="image">
+            <span class="icon">🖼️</span>
+            导出长图
+          </div>
+          <div class="dropdown-item" data-type="word">
+            <span class="icon">📄</span>
+            导出Word
+          </div>
+          <div class="dropdown-item" data-type="pdf">
+            <span class="icon">📋</span>
+            导出PDF
+          </div>
+          <div class="dropdown-item" data-type="html">
+            <span class="icon">🌐</span>
+            导出HTML
+          </div>
+          <div class="dropdown-item" data-type="video">
+            <span class="icon">🎬</span>
+            导出视频
+          </div>
+          <div class="dropdown-item" data-type="json">
+            <span class="icon">📊</span>
+            导出JSON
+          </div>
+          <div class="dropdown-item" data-type="agentrunner">
+            <span class="icon">🤖</span>
+            导出到AgentRunner
+          </div>
+          <div class="dropdown-item" data-type="har">
+            <span class="icon">🌐</span>
+            导出HAR文件
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HAR录制状态显示 -->
+    <div
+      id="harStatus"
+      style="
+        display: none;
+        margin: 10px 0;
+        padding: 12px;
+        background: linear-gradient(135deg, #f0f9ff, #e0f2fe);
+        border: 1px solid #0ea5e9;
+        border-radius: 8px;
+        color: #0c4a6e;
+      "
+    >
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+        <span style="font-size: 16px;">🌐</span>
+        <strong>HAR录制进行中</strong>
+        <span id="harRecordingIndicator" style="display: inline-flex; align-items: center; gap: 4px;">
+          <span style="width: 8px; height: 8px; background: #ef4444; border-radius: 50%; animation: pulse 1.5s infinite;"></span>
+          <span style="font-size: 12px;">录制中</span>
+        </span>
+      </div>
+      <div id="harStats" style="font-size: 12px; color: #0369a1;">
+        <div>请求数量: <span id="harRequestCount">0</span></div>
+        <div>成功请求: <span id="harSuccessCount">0</span></div>
+        <div>失败请求: <span id="harErrorCount">0</span></div>
+      </div>
+    </div>
+
+    <!-- 上传进度显示 -->
+    <div
+      id="uploadProgress"
+      style="
+        display: none;
+        margin: 10px 0;
+        padding: 10px;
+        background-color: var(--bg-tertiary);
+        border-radius: 5px;
+      "
+    >
+      <div style="font-size: 14px; margin-bottom: 5px">上传进度</div>
+      <div
+        style="
+          background-color: var(--border-color);
+          height: 8px;
+          border-radius: 4px;
+          overflow: hidden;
+        "
+      >
+        <div
+          id="uploadProgressBar"
+          style="
+            height: 100%;
+            background-color: var(--btn-success);
+            width: 0%;
+            transition: width 0.3s ease;
+          "
+        ></div>
+      </div>
+      <div
+        id="uploadStatus"
+        style="font-size: 12px; margin-top: 5px; color: var(--text-secondary)"
+      ></div>
+    </div>
+
+    <!-- 步骤列表 -->
+    <ul id="stepsList"></ul>
+
+    <!-- 拖拽区域 -->
+    <div id="dragDropArea" style="
+      width: 90%;
+      margin: 7px 0;
+      padding: 15px;
+      border: 2px dashed var(--border-color);
+      border-radius: 5px;
+      background: var(--bg-secondary);
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: block;
+    ">
+      <div class="drag-icon" style="
+         font-size: 24px;
+         margin-bottom: 6px;
+         color: var(--text-secondary);
+         transition: all 0.3s ease;
+       ">📁</div>
+      <div style="
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-primary);
+        margin-bottom: 3px;
+      ">拖拽图片到这里</div>
+      <div style="
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-bottom: 2px;
+      ">支持 PNG、JPG、JPEG、GIF</div>
+      <div style="
+        font-size: 10px;
+        color: var(--text-muted);
+        opacity: 0.8;
+      ">或按 Ctrl+V 粘贴图片</div>
+      <input type="file" id="fileInput" accept="image/*" style="display: none;">
+    </div>
+
+    <!-- 插件说明区域 -->
+    <div id="pluginInfo" style="
+      width: 90%;
+      margin: 10px 0;
+      padding: 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      text-align: left;
+      opacity: 0.8;
+    ">
+      
+      <div style="
+        border-top: 1px solid var(--border-color);
+        padding-top: 10px;
+      ">
+        <div style="
+          font-size: 12px;
+          font-weight: 400;
+          color: var(--text-secondary);
+          margin-bottom: 6px;
+          display: flex;
+          align-items: center;
+          gap: 4px;
+        ">
+          <span>⚠️</span>
+          注意事项
+        </div>
+        <div style="
+          font-size: 11px;
+          color: var(--text-muted);
+          line-height: 1.3;
+        ">
+          如果开启录制后点击网页没有自动截图，刷新一下当前网页即可
+        </div>
+      </div>
+    </div>
+
+    <!-- 小工具栏 - 移到最底部 -->
+    <div class="toolbar">
+      <div class="toolbar-left">
+        工具栏：
+        <button
+          id="copyBtn"
+          class="toolbar-btn copy-btn"
+          title="复制 Markdown 内容"
+        >
+          <span class="icon" style="margin-bottom: 0">📋</span>
+        </button>
+        <button id="clearBtn" class="toolbar-btn" disabled title="清空所有步骤">
+          <span class="icon" style="margin-bottom: 0">🗑️</span>
+        </button>
+        <!-- DOM高亮截图复选框 -->
+        <label class="toolbar-checkbox" title="网页元素高亮截图">
+          <input type="checkbox" id="enableDomHighlight" />
+          <span class="checkbox-label">元素高亮</span>
+        </label>
+      </div>
+      <div class="toolbar-right">
+        <!-- 回到顶部按钮 -->
+        <button
+          id="scrollToTopBtn"
+          class="toolbar-btn"
+          title="回到顶部"
+          style="visibility: hidden"
+        >
+          <span class="icon" style="margin-bottom: 0">🔝</span>
+        </button>
+      </div>
+    </div>
+    <!-- AgentRunner导出对话框 -->
+    <div id="agentRunnerDialog" class="modal-overlay" style="display: none;">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>🤖 导出到AgentRunner</h3>
+          <button class="close-btn" id="closeAgentRunnerDialog">×</button>
+        </div>
+        
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="projectName">工程名称</label>
+            <input type="text" id="projectName" placeholder="test" value="test" class="form-input">
+          </div>
+          
+          <div class="form-group">
+            <label for="agentRunnerUrl">AgentRunner地址</label>
+            <input type="text" id="agentRunnerUrl" placeholder="http://127.0.0.1:12000/api/v1/webrecoreder" 
+                   value="http://127.0.0.1:12000/api/v1/webrecoreder" class="form-input">
+          </div>
+          
+          <div class="form-group">
+            <label for="exportDescription">项目描述</label>
+            <textarea id="exportDescription" placeholder="输入项目描述（可选）" class="form-textarea" rows="3"></textarea>
+          </div>
+        </div>
+        
+        <div class="modal-footer">
+          <button class="btn-secondary" id="cancelAgentRunnerExport">取消</button>
+          <button class="btn-primary" id="confirmAgentRunnerExport">导出</button>
+        </div>
+      </div>
+    </div>
+
+    
+    
+    <script src="har-recorder.js"></script>
+    <script src="har-integration.js"></script>
+    <script src="bundles/docx.min.js"></script>
+    <script src="bundles/sidepanel.min.js"></script>
+  </body>
+</html>

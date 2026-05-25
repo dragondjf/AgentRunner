@@ -1,0 +1,8 @@
+{
+   "description": {
+      "message": "一个鼠标点击网页自动截图并记录步骤，支持多格式导出的浏览器插件"
+   },
+   "name": {
+      "message": "WebRecorder - 步骤记录，自动截图，多格式导出"
+   }
+}

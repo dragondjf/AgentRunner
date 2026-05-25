@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebRecorder 浏览器扩展（BS 录制） - 帮助手册</title>
+    <link href="../css/all.min.css" rel="stylesheet">
+    <style>
+        /* ═══ 主题变量 — 对齐 uirecorder/help.html 设计体系 ═══ */
+        :root {
+            --color-primary: #0066cc;
+            --color-primary-light: #4cd0ff;
+            --color-primary-dark: #004499;
+            --color-primary-glow: rgba(0, 102, 204, 0.2);
+            --color-success: #00a870;
+            --color-warning: #ff8a00;
+            --color-danger: #ff3d71;
+            --color-info: #5a6c8a;
+            --color-bg-main: #f5f7fa;
+            --color-bg-secondary: #ffffff;
+            --color-bg-tertiary: #eef2f7;
+            --color-bg-card: rgba(255, 255, 255, 0.95);
+            --color-text-primary: #1a202c;
+            --color-text-regular: #2d3748;
+            --color-text-secondary: #4a5568;
+            --color-text-placeholder: #a0aec0;
+            --color-border-base: #e2e8f0;
+            --color-border-light: #cbd5e0;
+            --border-radius-base: 8px;
+            --border-radius-lg: 12px;
+            --border-radius-xl: 16px;
+            --spacing-xs: 5px;
+            --spacing-sm: 10px;
+            --spacing-md: 20px;
+            --spacing-lg: 30px;
+            --spacing-xl: 40px;
+            --font-family: 'Segoe UI', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Roboto', 'Helvetica Neue', sans-serif;
+            --font-size-h1: 28px;
+            --font-size-h2: 22px;
+            --font-size-h3: 18px;
+            --font-size-base: 15px;
+            --font-size-small: 13px;
+            --line-height-base: 1.7;
+            --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+            --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
+            --gradient-primary: linear-gradient(135deg, var(--color-primary), var(--color-primary-light));
+            --gradient-bg: linear-gradient(135deg, var(--color-bg-main), var(--color-bg-tertiary));
+            --transition-base: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ═══ 全局重置 ═══ */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; font-size: 16px; }
+
+        body {
+            font-family: var(--font-family);
+            background: var(--gradient-bg);
+            color: var(--color-text-regular);
+            line-height: var(--line-height-base);
+            position: relative;
+            z-index: 1;
+        }
+
+        /* 背景装饰 */
+        .bg-decoration {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; overflow: hidden; pointer-events: none;
+        }
+        .bg-circle {
+            position: absolute; border-radius: 50%;
+            background: radial-gradient(circle, var(--color-primary-glow) 0%, transparent 70%);
+            opacity: 0.3;
+        }
+        .bg-circle:nth-child(1) { width: 400px; height: 400px; top: -150px; right: -150px; }
+        .bg-circle:nth-child(2) { width: 600px; height: 600px; bottom: -300px; left: -200px; }
+
+        /* ═══ 布局容器 ═══ */
+        .help-layout { display: flex; min-height: 100vh; max-width: 100vw; }
+
+        /* 左侧 TOC 侧边栏 */
+        .help-sidebar {
+            width: 280px; min-width: 280px; flex-shrink: 0;
+            background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
+            border-right: 1px solid var(--color-border-base);
+            box-shadow: 2px 0 12px rgba(0,0,0,0.04);
+            display: flex; flex-direction: column;
+            position: fixed; top: 0; left: 0; bottom: 0; z-index: 200;
+        }
+        .sidebar-header {
+            padding: 22px 18px 16px;
+            border-bottom: 1px solid var(--color-border-base);
+            background: linear-gradient(135deg, rgba(0,102,204,0.04), rgba(139,92,246,0.03));
+        }
+        .sidebar-header h2 {
+            font-size: 15px; font-weight: 800;
+            color: var(--color-primary-dark); margin-bottom: 5px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .sidebar-header p { font-size: 11.5px; color: var(--color-text-placeholder); }
+        .toc-nav {
+            flex: 1; overflow-y: auto;
+            padding: 12px 10px 24px; position: relative; z-index: 200;
+            display: block; backdrop-filter: none;
+            border: none; border-radius: 0; box-shadow: none; margin-bottom: 0;
+        }
+        .toc-nav-label { display: none; }
+        .toc-nav-list { display: flex; flex-direction: column; gap: 1px; list-style: none; }
+
+        /* 一级菜单项 */
+        .toc-nav-group { position: relative; }
+        .toc-nav-group + .toc-nav-group {
+            margin-top: 4px; padding-top: 4px;
+            border-top: 1px solid rgba(0,0,0,0.04);
+        }
+        .toc-nav-group > a,
+        .toc-nav-item > a {
+            display: flex; align-items: center; gap: 9px;
+            padding: 11px 13px; border-radius: var(--border-radius-base);
+            font-size: 13px; color: var(--color-text-primary);
+            text-decoration: none; transition: all 0.2s ease;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            font-weight: 600; border-left: 3px solid transparent;
+            cursor: pointer; background: transparent;
+        }
+        .toc-nav-group > a:hover,
+        .toc-nav-item > a:hover {
+            background: rgba(0,102,204,0.07); color: var(--color-primary-dark);
+        }
+        .toc-nav-group > a.active,
+        .toc-nav-item > a.active {
+            background: linear-gradient(135deg, rgba(59,130,246,0.12), rgba(139,92,246,0.08));
+            color: #0055b3; border-left-color: var(--color-primary);
+            font-weight: 700;
+            box-shadow: inset 0 0 0 1px rgba(59,130,246,0.1);
+        }
+        .toc-arrow {
+            width: 16px; height: 16px; display: inline-flex;
+            align-items: center; justify-content: center;
+            font-size: 10px; color: var(--color-text-placeholder);
+            margin-right: -2px; transition: transform 0.25s ease; flex-shrink: 0;
+        }
+        .toc-nav-group.open > a .toc-arrow { transform: rotate(90deg); }
+        .toc-group-num {
+            width: 22px; height: 22px; border-radius: 6px;
+            background: linear-gradient(135deg, var(--color-primary), #8b5cf6);
+            color: white; font-size: 11px; font-weight: 700;
+            display: inline-flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+
+        /* 子菜单容器 */
+        .toc-sub-list {
+            display: none; list-style: none;
+            padding-left: 14px; margin: 2px 0 4px 12px;
+            border-left: 2px solid var(--color-border-light);
+        }
+        .toc-nav-group.open .toc-sub-list { display: block; }
+
+        .toc-sub-list li a {
+            display: flex; align-items: center; gap: 8px;
+            padding: 6px 11px 6px 18px; font-size: 12.5px;
+            color: var(--color-text-secondary); text-decoration: none;
+            border-radius: 5px; transition: all 0.15s ease;
+            position: relative; line-height: 1.5;
+            border-left: 2.5px solid transparent;
+            margin-left: -2px; font-weight: 500;
+        }
+        .toc-sub-num {
+            min-width: 28px; height: 18px; border-radius: 4px;
+            background: var(--color-bg-tertiary); color: var(--color-text-placeholder);
+            font-size: 10px; font-weight: 700;
+            display: inline-flex; align-items: center; justify-content: center;
+            flex-shrink: 0; transition: all 0.15s ease;
+        }
+        .toc-sub-list li a::before {
+            content: ''; position: absolute;
+            left: -3px; top: 50%; width: 4px; height: 4px;
+            border-radius: 50%; background: var(--color-border-lighter);
+            transform: translateY(-50%); transition: all 0.15s ease;
+        }
+        .toc-sub-list li a:hover {
+            color: var(--color-text-primary);
+            background: rgba(0,102,204,0.06);
+            border-left-color: var(--color-primary-light);
+        }
+        .toc-sub-list li a:hover::before {
+            background: var(--color-primary-light);
+            box-shadow: 0 0 6px rgba(59,130,246,0.4);
+        }
+        .toc-sub-list li a.active {
+            color: #0055b3; font-weight: 700;
+            background: linear-gradient(90deg, rgba(59,130,246,0.1), transparent);
+            border-left-color: var(--color-primary);
+            box-shadow: inset 0 0 0 1px rgba(59,130,246,0.08);
+        }
+        .toc-sub-list li a.active::before {
+            background: var(--color-primary);
+            box-shadow: 0 0 6px rgba(59,130,246,0.5);
+        }
+        .toc-sub-list li a.active .toc-sub-num {
+            background: linear-gradient(135deg, var(--color-primary), #8b5cf6);
+            color: white;
+        }
+
+        /* 右侧内容区 */
+        .help-content {
+            flex: 1; margin-left: 280px;
+            background: var(--gradient-bg); min-height: 100vh;
+        }
+        .help-container { max-width: 1000px; padding: var(--spacing-xl) 36px 80px; }
+
+        /* ═══ Hero 头部 ═══ */
+        .hero { text-align: center; padding: var(--spacing-xl) 0 calc(var(--spacing-xl) + 20px); position: relative; }
+        .hero-icon-wrap {
+            width: 64px; height: 64px; border-radius: 16px;
+            background: linear-gradient(135deg, rgba(59,130,246,0.12), rgba(139,92,246,0.12));
+            border: 2px solid rgba(59,130,246,0.18);
+            display: inline-flex; align-items: center; justify-content: center;
+            margin-bottom: 18px;
+        }
+        .hero-icon-wrap::before { display: none; }
+        .hero-icon-wrap i { font-size: 26px; position: static; }
+        .hero h1 {
+            font-size: 28px; font-weight: 800;
+            background: linear-gradient(135deg, var(--color-primary), #8b5cf6);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin-bottom: 12px; letter-spacing: -0.5px; line-height: 1.25;
+        }
+        .hero p.subtitle {
+            font-size: var(--font-size-base); color: var(--color-text-secondary);
+            max-width: 100%; margin: 0 auto 18px; line-height: 1.65;
+        }
+        .hero-tags {
+            display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 16px;
+        }
+        .hero-tag {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 16px; border-radius: 20px; font-size: 12.5px; font-weight: 500;
+            background: var(--color-bg-secondary); border: 1px solid var(--color-border-base);
+            color: var(--color-text-secondary);
+        }
+        .hero-tag i { color: var(--color-primary); font-size: 11px; }
+
+        /* ═══ 章节样式 ═══ */
+        .section { margin-bottom: var(--spacing-xl); scroll-margin-top: 20px; }
+        .section-header {
+            display: flex; align-items: center; gap: 12px;
+            margin-bottom: var(--spacing-md); padding-bottom: 14px;
+            border-bottom: 2px solid transparent;
+            border-image: linear-gradient(90deg, var(--color-primary), #8b5cf6, transparent) 1;
+        }
+        .section-num {
+            width: 36px; height: 36px; border-radius: 10px;
+            background: linear-gradient(135deg, var(--color-primary), #8b5cf6);
+            color: white; font-weight: 800; font-size: 15px;
+            display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .section h2 { font-size: var(--font-size-h2); font-weight: 700; color: var(--color-text-primary); }
+        .section h3 {
+            font-size: var(--font-size-h3); font-weight: 600; color: var(--color-text-primary);
+            margin: 28px 0 14px; display: flex; align-items: center; gap: 10px;
+        }
+        .section h3::before {
+            content: ''; width: 4px; height: 20px;
+            background: var(--gradient-primary); border-radius: 2px;
+        }
+        .section h4 {
+            font-size: 15.5px; font-weight: 600; color: var(--color-text-primary);
+            margin: 20px 0 10px;
+        }
+        .section p { margin-bottom: 14px; color: var(--color-text-regular); }
+        .section ul, .section ol { margin: 10px 0 16px 22px; color: var(--color-text-regular); }
+        .section li { margin-bottom: 6px; }
+        .section li > ul { margin-top: 6px; }
+
+        /* 信息卡片 */
+        .info-card {
+            background: var(--color-bg-card); border: 1px solid var(--color-border-base);
+            border-radius: var(--border-radius-lg); padding: var(--spacing-md); margin: 18px 0;
+            box-shadow: var(--shadow-sm);
+        }
+        .info-card.tip { border-left: 4px solid var(--color-success); background: linear-gradient(135deg, rgba(0,168,112,0.04), transparent); }
+        .info-card.warn { border-left: 4px solid var(--color-warning); background: linear-gradient(135deg, rgba(255,138,0,0.04), transparent); }
+        .info-card.info { border-left: 4px solid var(--color-primary); background: linear-gradient(135deg, rgba(0,102,204,0.04), transparent); }
+        .info-card-title {
+            display: flex; align-items: center; gap: 8px;
+            font-weight: 700; font-size: 14px; margin-bottom: 10px;
+        }
+        .info-card.tip .info-card-title { color: var(--color-success); }
+        .info-card.warn .info-card-title { color: var(--color-warning); }
+        .info-card.info .info-card-title { color: var(--color-primary); }
+        .info-card p:last-child, .info-card ul:last-child { margin-bottom: 0; }
+        .info-card code {
+            background: var(--color-bg-tertiary); padding: 2px 6px;
+            border-radius: 4px; font-size: 13px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+        }
+
+        /* 步骤流程图 */
+        .steps-flow { display: flex; flex-direction: column; gap: 0; margin: 20px 0; counter-reset: step-counter; }
+        .step-item { display: flex; gap: 18px; position: relative; padding-bottom: 28px; }
+        .step-item:last-child { padding-bottom: 0; }
+        .step-num-wrap {
+            width: 44px; height: 44px; border-radius: 50%;
+            background: linear-gradient(135deg, var(--color-primary), #8b5cf6);
+            color: white; font-weight: 800; font-size: 17px;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; position: relative; z-index: 1;
+            box-shadow: 0 3px 12px rgba(59,130,246,0.35);
+        }
+        .step-item:not(:last-child)::before {
+            content: ''; position: absolute; left: 21px; top: 48px; bottom: 4px;
+            width: 2px; background: linear-gradient(to bottom, var(--color-primary), #8b5cf6);
+            opacity: 0.25; border-radius: 1px;
+        }
+        .step-content { flex: 1; padding-top: 6px; }
+        .step-content h4 { margin: 0 0 6px; color: var(--color-text-primary); }
+        .step-content p { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-small); }
+
+        /* 功能卡片网格 */
+        .feature-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px; margin: 20px 0;
+        }
+        .feature-card {
+            background: var(--color-bg-card); border: 1px solid var(--color-border-base);
+            border-radius: var(--border-radius-lg); padding: 22px;
+            transition: var(--transition-base); position: relative; overflow: hidden;
+        }
+        .feature-card::after {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+            background: linear-gradient(90deg, var(--color-primary), #8b5cf6);
+            opacity: 0; transition: opacity 0.25s;
+        }
+        .feature-card:hover {
+            border-color: var(--color-primary);
+            box-shadow: var(--shadow-md), 0 0 20px rgba(59,130,246,0.08);
+            transform: translateY(-2px);
+        }
+        .feature-card:hover::after { opacity: 1; }
+        .feature-card-icon {
+            width: 42px; height: 42px; border-radius: 11px;
+            background: linear-gradient(135deg, rgba(59,130,246,0.1), rgba(139,92,246,0.1));
+            display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
+        }
+        .feature-card-icon i { font-size: 18px; color: var(--color-primary); }
+        .feature-card h4 { margin: 0 0 8px; }
+        .feature-card p { font-size: var(--font-size-small); color: var(--color-text-secondary); margin: 0; line-height: 1.55; }
+
+        /* 表格 */
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px 14px; text-align: left; border: 1px solid var(--color-border-base); }
+        thead th { background: var(--color-bg-tertiary); font-weight: 600; font-size: var(--font-size-small); color: var(--color-text-primary); }
+        tbody tr:nth-child(even) { background: var(--color-bg-secondary); }
+        tbody tr:hover { background: rgba(0,102,204,0.03); }
+        td { font-size: var(--font-size-small); }
+
+        kbd {
+            display: inline-block; padding: 3px 8px; font-size: 12px;
+            font-family: 'SF Mono', Monaco, Consolas, monospace;
+            background: var(--color-bg-tertiary); border: 1px solid var(--color-border-light);
+            border-radius: 5px; box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+            color: var(--color-text-primary);
+        }
+
+        /* 流程架构图 */
+        .arch-diagram {
+            background: var(--color-bg-card); border: 1px solid var(--color-border-base);
+            border-radius: var(--border-radius-lg); padding: var(--spacing-lg); margin: 20px 0; text-align: center;
+        }
+        .arch-flow {
+            display: flex; align-items: center; justify-content: center;
+            gap: 8px; flex-wrap: wrap; margin: 16px 0;
+        }
+        .arch-box {
+            background: linear-gradient(135deg, var(--color-bg-tertiary), var(--color-bg-secondary));
+            border: 1px solid var(--color-border-base); border-radius: var(--border-radius-base);
+            padding: 10px 18px; font-size: var(--font-size-small); font-weight: 600;
+            color: var(--color-text-primary); white-space: nowrap; transition: var(--transition-base);
+        }
+        .arch-box.highlight {
+            background: linear-gradient(135deg, rgba(59,130,246,0.08), rgba(139,92,246,0.08));
+            border-color: var(--color-primary); color: var(--color-primary);
+        }
+        .arch-arrow { color: var(--color-primary); font-size: 16px; font-weight: bold; }
+
+        /* FAQ 折叠 */
+        .faq-item {
+            background: var(--color-bg-card); border: 1px solid var(--color-border-base);
+            border-radius: var(--border-radius-base); margin-bottom: 10px; overflow: hidden;
+            transition: var(--transition-base);
+        }
+        .faq-item:hover { border-color: var(--color-border-light); }
+        .faq-q {
+            display: flex; align-items: center; gap: 10px;
+            padding: 14px 18px; cursor: pointer; font-weight: 600; font-size: 14.5px;
+            color: var(--color-text-primary); user-select: none;
+        }
+        .faq-q i { color: var(--color-primary); font-size: 13px; transition: transform 0.25s; margin-left: auto; flex-shrink: 0; }
+        .faq-item.open .faq-q i { transform: rotate(180deg); }
+        .faq-a { max-height: 0; overflow: hidden; transition: max-height 0.35s ease; }
+        .faq-a-inner { padding: 0 18px 16px; color: var(--color-text-secondary); font-size: var(--font-size-small); line-height: 1.65; }
+        .faq-item.open .faq-a { max-height: 500px; }
+
+        /* 返回顶部 */
+        .back-to-top {
+            position: fixed; bottom: 30px; right: 30px; width: 46px; height: 46px; border-radius: 50%;
+            background: linear-gradient(135deg, var(--color-primary), #8b5cf6);
+            color: white; border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; box-shadow: 0 4px 16px rgba(59,130,246,0.4);
+            transition: all 0.25s ease; z-index: 999;
+            opacity: 0; visibility: hidden;
+        }
+        .back-to-top.visible { opacity: 1; visibility: visible; }
+        .back-to-top:hover { transform: translateY(-3px); box-shadow: 0 6px 24px rgba(59,130,246,0.5); }
+
+        /* Footer */
+        .footer { text-align: left; padding: 30px 0 20px; border-top: 1px solid var(--color-border-base); margin-top: 50px; color: var(--color-text-placeholder); font-size: var(--font-size-small); }
+        .footer a { color: var(--color-primary); text-decoration: none; }
+
+        /* 滚动条 */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--color-bg-secondary); }
+        ::-webkit-scrollbar-thumb { background: var(--color-border-base); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--color-border-light); }
+
+        @media (max-width: 768px) {
+            .help-sidebar { display: none; }
+            .help-content { margin-left: 0; }
+            .help-container { padding: var(--spacing-md) var(--spacing-sm) 60px; }
+            .hero h1 { font-size: 24px; }
+            .feature-grid { grid-template-columns: 1fr; }
+            .arch-flow { flex-direction: column; align-items: stretch; }
+            .arch-arrow { transform: rotate(90deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-decoration">
+        <div class="bg-circle"></div>
+        <div class="bg-circle"></div>
+    </div>
+
+    <div class="help-layout">
+
+        <!-- ═══════ 左侧 TOC 侧边栏 ═══════ -->
+        <aside class="help-sidebar">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-puzzle-piece" style="margin-right:6px;"></i> WebRecorder</h2>
+                <p>BS 录制帮助手册</p>
+            </div>
+            <nav class="toc-nav" id="tocNav">
+                <ul class="toc-nav-list" id="tocNavList">
+                    <!-- 第1节 -->
+                    <li class="toc-nav-group open" data-group="intro">
+                        <a href="#s-intro"><span class="toc-group-num">1</span><i class="fas fa-chevron-right toc-arrow"></i><i class="fas fa-info-circle"></i> 概述</a>
+                        <ul class="toc-sub-list">
+                            <li><a href="#s-intro-1"><span class="toc-sub-num">1.1</span> 什么是 WebRecorder</a></li>
+                            <li><a href="#s-intro-2"><span class="toc-sub-num">1.2</span> 与 UIRecorder 的对比</a></li>
+                            <li><a href="#s-intro-3"><span class="toc-sub-num">1.3</span> 技术架构</a></li>
+                        </ul>
+                    </li>
+                    <!-- 第2节 -->
+                    <li class="toc-nav-group" data-group="install">
+                        <a href="#s-install"><span class="toc-group-num">2</span><i class="fas fa-chevron-right toc-arrow"></i><i class="fas fa-download"></i> 扩展安装指南</a>
+                        <ul class="toc-sub-list">
+                            <li><a href="#s-install-1"><span class="toc-sub-num">2.1</span> 获取安装包</a></li>
+                            <li><a href="#s-install-2"><span class="toc-sub-num">2.2</span> Chrome 安装步骤</a></li>
+                            <li><a href="#s-install-3"><span class="toc-sub-num">2.3</span> Edge 安装步骤</a></li>
+                            <li><a href="#s-install-4"><span class="toc-sub-num">2.4</span> 其他 Chromium 浏览器</a></li>
+                            <li><a href="#s-install-5"><span class="toc-sub-num">2.5</span> 验证安装成功</a></li>
+                        </ul>
+                    </li>
+                    <!-- 第3节 -->
+                    <li class="toc-nav-group" data-group="record">
+                        <a href="#s-record"><span class="toc-group-num">3</span><i class="fas fa-chevron-right toc-arrow"></i><i class="fas fa-video"></i> 侧边栏录制操作</a>
+                        <ul class="toc-sub-list">
+                            <li><a href="#s-record-1"><span class="toc-sub-num">3.1</span> 打开 Side Panel</a></li>
+                            <li><a href="#s-record-2"><span class="toc-sub-num">3.2</span> 开始/停止录制</a></li>
+                            <li><a href="#s-record-3"><span class="toc-sub-num">3.3</span> 点击截图与步骤管理</a></li>
+                            <li><a href="#s-record-4"><span class="toc-sub-num">3.4</span> 步骤编辑操作</a></li>
+                            <li><a href="#s-record-5"><span class="toc-sub-num">3.5</span> DOM 高亮截图模式</a></li>
+                            <li><a href="#s-record-6"><span class="toc-sub-num">3.6</span> 拖拽和粘贴上传图片</a></li>
+                        </ul>
+                    </li>
+                    <!-- 第4节 -->
+                    <li class="toc-nav-group" data-group="har">
+                        <a href="#s-har"><span class="toc-group-num">4</span><i class="fas fa-chevron-right toc-arrow"></i><i class="fas fa-globe"></i> HAR 网络录制</a>
+                        <ul class="toc-sub-list">
+                            <li><a href="#s-har-1"><span class="toc-sub-num">4.1</span> 启动/停止 HAR 录制</a></li>
+                            <li><a href="#s-har-2"><span class="toc-sub-num">4.2</span> 实时统计面板</a></li>
+                            <li><a href="#s-har-3"><span class="toc-sub-num">4.3</span> HAR 文件导出与分析</a></li>
+                            <li><a href="#s-har-4"><span class="toc-sub-num">4.4</span> 双引擎录制机制</a></li>
+                        </ul>
+                    </li>
+                    <!-- 第5节 -->
+                    <li class="toc-nav-group" data-group="export">
+                        <a href="#s-export"><span class="toc-group-num">5</span><i class="fas fa-chevron-right toc-arrow"></i><i class="fas fa-file-export"></i> 多格式导出</a>
+                        <ul class="toc-sub-list">
+                            <li><a href="#s-export-1"><span class="toc-sub-num">5.1</span> 文档类导出</a></li>
+                            <li><a href="#s-export-2"><span class="toc-sub-num">5.2</span> 视频导出与转场动画</a></li>
+                            <li><a href="#s-export-3"><span class="toc-sub-num">5.3</span> 数据类导出</a></li>
+                        </ul>
+                    </li>
+                    <!-- 第6节 -->
+                    <li class="toc-nav-group" data-group="editor">
+                        <a href="#s-editor"><span class="toc-group-num">6</span><i class="fas fa-chevron-right toc-arrow"></i><i class="fas fa-paint-brush"></i> 图片编辑器</a>
+                        <ul class="toc-sub-list">
+                            <li><a href="#s-editor-1"><span class="toc-sub-num">6.1</span> 编辑器入口</a></li>
+                            <li><a href="#s-editor-2"><span class="toc-sub-num">6.2</span> 12 种工具一览</a></li>
+                            <li><a href="#s-editor-3"><span class="toc-sub-num">6.3</span> 主题切换与 JSON 导入导出</a></li>
+                        </ul>
+                    </li>
+                    <!-- 第7节 -->
+                    <li class="toc-nav-group" data-group="settings">
+                        <a href="#s-settings"><span class="toc-group-num">7</span><i class="fas fa-chevron-right toc-arrow"></i><i class="fas fa-gear"></i> 设置中心</a>
+                        <ul class="toc-sub-list">
+                            <li><a href="#s-settings-1"><span class="toc-sub-num">7.1</span> GitHub 图床配置</a></li>
+                            <li><a href="#s-settings-2"><span class="toc-sub-num">7.2</span> 视频转场动画设置</a></li>
+                        </ul>
+                    </li>
+                    <!-- 第8节 -->
+                    <li class="toc-nav-group" data-group="workflow">
+                        <a href="#s-workflow"><span class="toc-group-num">8</span><i class="fas fa-chevron-right toc-arrow"></i><i class="fas fa-right-left"></i> 与 AgentRunner 配合工作流</a>
+                        <ul class="toc-sub-list">
+                            <li><a href="#s-workflow-1"><span class="toc-sub-num">8.1</span> 导出到 AgentRunner</a></li>
+                            <li><a href="#s-workflow-2"><span class="toc-sub-num">8.2</span> 数据同步流程</a></li>
+                        </ul>
+                    </li>
+                    <!-- 第9节 -->
+                    <li class="toc-nav-group" data-group="faq">
+                        <a href="#s-faq"><span class="toc-group-num">9</span><i class="fas fa-chevron-right toc-arrow"></i><i class="fas fa-question-circle"></i> 常见问题</a>
+                        <ul class="toc-sub-list">
+                            <li><a href="#s-faq-1"><span class="toc-sub-num">9.1</span> 扩展安装后按钮无反应？</a></li>
+                            <li><a href="#s-faq-2"><span class="toc-sub-num">9.2</span> HAR 录制没有捕获请求？</a></li>
+                            <li><a href="#s-faq-3"><span class="toc-sub-num">9.3</span> 截图按钮点击无效？</a></li>
+                            <li><a href="#s-faq-4"><span class="toc-sub-num">9.4</span> 导出失败怎么办？</a></li>
+                            <li><a href="#s-faq-5"><span class="toc-sub-num">9.5</span> 支持哪些浏览器？</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </nav>
+        </aside>
+
+        <!-- ═══════ 右侧内容区 ═══════ -->
+        <main class="help-content">
+        <div class="help-container">
+
+        <!-- Hero -->
+        <header class="hero">
+            <div class="hero-icon-wrap"><i class="fas fa-puzzle-piece"></i></div>
+            <h1>WebRecorder 浏览器扩展（BS 录制）</h1>
+            <p class="subtitle">帮助手册 &mdash; Chrome/Edge 浏览器扩展，支持侧边栏截图录制、HAR 网络抓包、多格式导出、图片编辑、视频转场动画，轻量高效的 B/S 端录制解决方案</p>
+            <div class="hero-tags">
+                <span class="hero-tag"><i class="fas fa-chrome"></i> Chrome / Edge 扩展</span>
+                <span class="hero-tag"><i class="fas fa-video"></i> 点击即截图录制</span>
+                <span class="hero-tag"><i class="fas fa-globe"></i> HAR 网络抓包</span>
+                <span class="hero-tag"><i class="fas fa-file-export"></i> 9 种格式导出</span>
+                <span class="hero-tag"><i class="fas fa-paint-brush"></i> 内置图片编辑器</span>
+                <span class="hero-tag"><i class="fas fa-film"></i> 视频转场动画</span>
+            </div>
+        </header>
+
+        <!-- ══════ 第1节：概述 ══════ -->
+        <section class="section" id="s-intro">
+            <div class="section-header"><span class="section-num">1</span><h2>概述</h2></div>
+
+            <h3 id="s-intro-1">1.1 什么是 WebRecorder</h3>
+            <p><strong>WebRecorder</strong> 是 AgentRunner 平台的<strong>浏览器端录制扩展（BS 录制）</strong>，以 Chrome/Edge 扩展形式运行在浏览器中，与服务端的 UIRecorder 形成互补。它专注于<strong>轻量、快速、就地</strong>的页面操作记录场景。</p>
+
+            <div class="feature-grid">
+                <div class="feature-card">
+                    <div class="feature-card-icon"><i class="fas fa-mouse-pointer"></i></div>
+                    <h4>点击截图</h4>
+                    <p>点击网页任意元素即可自动截取该区域截图，一键添加为录制步骤。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-card-icon"><i class="fas fa-network-wired"></i></div>
+                    <h4>HAR 网络抓包</h4>
+                    <p>完整 HTTP Archive 录制，实时捕获所有网络请求和响应数据。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-card-icon"><i class="fas fa-file-export"></i></div>
+                    <h4>9 种导出格式</h4>
+                    <p>Markdown / 长图 / Word / PDF / HTML / 视频 / JSON / AgentRunner / HAR。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-card-icon"><i class="fas fa-palette"></i></div>
+                    <h4>内置编辑器</h4>
+                    <p>12 种专业工具：裁剪、画笔、箭头、形状、高亮、马赛克、序号等。</p>
+                </div>
+            </div>
+
+            <h3 id="s-intro-2">1.2 与 UIRecorder 的对比</h3>
+            <table>
+                <thead><tr><th>对比维度</th><th>WebRecorder（本扩展）</th><th>UIRecorder（服务端模块）</th></tr></thead>
+                <tbody>
+                    <tr><td><b>运行位置</b></td><td>Chrome/Edge 浏览器内（扩展程序）</td><td>AgentRunner 后端服务</td></tr>
+                    <tr><td><b>安装方式</b></td><td>需加载解压的扩展程序（webrecorder.zip）</td><td>无需安装（随 AgentRunner 启动）</td></tr>
+                    <tr><td><b>录制方式</b></td><td>Content Script 注入 + 点击触发截图</td><td>服务端截图 + 客户端展示</td></tr>
+                    <tr><td><b>HAR 支持</b></td><td><strong style="color:var(--color-success)">支持</strong>（WebRequest + Debugger API）</td><td>不支持</td></tr>
+                    <tr><td><b>图片编辑</b></td><td>内置完整编辑器（12 种工具）</td><td>内置完整编辑器（12 种工具）</td></tr>
+                    <tr><td><b>OCR 功能</b></td><td>无</td><td>内置 OCR 助手</td></tr>
+                    <tr><td><b>AI 功能</b></td><td>无</td><td>一键 AI 分析 + 用例生成</td></tr>
+                    <tr><td><b>视频导出</b></td><td><strong style="color:var(--color-success)">支持</strong>（7 种转场动画）</td><td>仅幻灯片播放</td></tr>
+                    <tr><td><b>GitHub 图床</b></td><td><strong style="color:var(--color-success)">支持</strong>（自动上传 CDN 加速）</td><td>无</td></tr>
+                    <tr><td><b>适用场景</b></td><td>快速录制、HAR 网络分析、轻量操作文档</td><td>服务端集成、深度编辑、AI 分析、团队协作</td></tr>
+                </tbody>
+            </table>
+
+            <div class="info-card tip">
+                <div class="info-card-title"><i class="fas fa-lightbulb"></i> 如何选择？</div>
+                <ul>
+                    <li><strong>快速录操作步骤 / 需要抓包分析</strong> → 使用 WebRecorder 扩展（本帮助文档）</li>
+                    <li><strong>需要 AI 分析 / 团队项目管理 / OCR</strong> → 使用 UIRecorder 服务端模块</li>
+                    <li><strong>两者可配合使用</strong>：WebRecorder 录制 → 导出到 AgentRunner → 在 UIRecorder 中继续深度编辑和分析</li>
+                </ul>
+            </div>
+
+            <h3 id="s-intro-3">1.3 技术架构</h3>
+            <div class="arch-diagram">
+                <div class="arch-flow">
+                    <div class="arch-box highlight">Side Panel<br/>侧边栏界面</div>
+                    <div class="arch-arrow">→</div>
+                    <div class="arch-box">Content Script<br/>注入脚本</div>
+                    <div class="arch-arrow">↔</div>
+                    <div class="arch-box">Background SW<br/>Service Worker</div>
+                    <div class="arch-arrow">→</div>
+                    <div class="arch-box highlight">Debugger API<br/>HAR 引擎</div>
+                    <div class="arch-arrow">→</div>
+                    <div class="arch-box">AgentRunner API<br/>数据同步</div>
+                </div>
+                <p style="margin-top:12px;color:var(--color-text-secondary);font-size:var(--font-size-small);">
+                    基于 Manifest V3 规范构建，使用 Side Panel API 提供持久化操作面板，
+                    通过 Content Script 与页面交互实现 DOM 元素高亮和区域截图。
+                </p>
+            </div>
+
+            <table>
+                <thead><tr><th>组件</th><th>文件</th><th>职责</th></tr></thead>
+                <tbody>
+                    <tr><td><b>Side Panel 主界面</b></td><td><code>sidepanel.html</code></td><td>侧边栏主面板 — 录制控制、步骤列表管理、导出下拉菜单、AgentRunner 对接弹窗</td></tr>
+                    <tr><td><b>Service Worker</b></td><td><code>bundles/service-worker.min.js</code></td><td>后台常驻 — 管理标签页状态、处理下载、协调各模块通信</td></tr>
+                    <tr><td><b>Content Script</b></td><td><code>bundles/content.min.js</code></td><td>页面注入 — DOM 元素高亮、区域截屏、事件监听</td></tr>
+                    <tr><td><b>HAR 录制引擎</b></td><td><code>har-recorder.js</code></td><td>网络抓包 — WebRequest + Debugger 双引擎，HAR 1.2 标准输出</td></tr>
+                    <tr><td><b>HAR 集成层</b></td><td><code>har-integration.js</code></td><td>数据桥接 — 将 HAR 数据合并到步骤列表中</td></tr>
+                    <tr><td><b>图片编辑器</b></td><td><code>editor.html</code> + <code>editor.js</code></td><td>独立编辑页 — Canvas 绑定、12 种工具、3 种主题、JSON 导入导出</td></tr>
+                    <tr><td><b>设置中心</b></td><td><code>settings.html</code></td><td>配置页 — GitHub 图床参数、视频转场动画选项</td></tr>
+                    <tr><td><b>清单文件</b></td><td><code>manifest.json</code></td><td>V2.2.0 — 权限声明（sidePanel/downloads/storage/debugger/webRequest 等）、国际化</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- ══════ 第2节：扩展安装指南 ══════ -->
+        <section class="section" id="s-install">
+            <div class="section-header"><span class="section-num">2</span><h2>扩展安装指南</h2></div>
+
+            <h3 id="s-install-1">2.1 获取安装包</h3>
+            <p>WebRecorder 扩展以 ZIP 压缩包形式分发，内含完整的扩展源码：</p>
+
+            <div class="info-card info">
+                <div class="info-card-title"><i class="fas fa-folder-open"></i> 安装包位置</div>
+                <p>文件路径：<code>agentrunner/agentrunnercore/static/webrecorder/webrecorder.zip</code></p>
+                <p>该 ZIP 包包含以下核心文件：</p>
+                <ul>
+                    <li><code>manifest.json</code> — 扩展清单（版本 2.2.0，Manifest V3）</li>
+                    <li><code>sidepanel.html</code> — 侧边栏主界面</li>
+                    <li><code>editor.html</code> / <code>editor.js</code> — 图片编辑器</li>
+                    <li><code>settings.html</code> — 设置中心</li>
+                    <li><code>har-recorder.js</code> / <code>har-integration.js</code> — HAR 录制引擎</li>
+                    <li><code>bundles/</code> — 打包后的 JavaScript 文件（background/content/settings 等）</li>
+                    <li><code>_locales/</code> — 国际化语言文件（默认 zh_CN）</li>
+                    <li><code>images/</code> — 扩展图标资源</li>
+                </ul>
+            </div>
+
+            <div class="steps-flow">
+                <div class="step-item">
+                    <div class="step-num-wrap">1</div>
+                    <div class="step-content"><h4>下载 webrecorder.zip</h4><p>从 AgentRunner 静态资源目录获取：<br><code>/static/webrecorder/webrecorder.zip</code><br>或直接从本地文件系统复制该文件到任意目录后解压</p></div>
+                </div>
+                <div class="step-item">
+                    <div class="step-num-wrap">2</div>
+                    <div class="step-content"><h4>解压 ZIP 文件</h4><p>将 <code>webrecorder.zip</code> 解压缩到一个固定目录（如 <code>C:\extensions\webrecorder</code>），确保解压后能看到 <code>manifest.json</code></p></div>
+                </div>
+                <div class="step-item">
+                    <div class="step-num-wrap">3</div>
+                    <div class="step-content"><h4>加载到浏览器</h4><p>按照下方对应浏览器的步骤加载「开发者模式」扩展</p></div>
+                </div>
+            </div>
+
+            <h3 id="s-install-2">2.2 Chrome 安装步骤</h3>
+            <div class="steps-flow">
+                <div class="step-item">
+                    <div class="step-num-wrap">1</div>
+                    <div class="step-content"><h4>打开扩展管理页面</h4><p>在地址栏输入 <code>chrome://extensions/</code> 并回车</p></div>
+                </div>
+                <div class="step-item">
+                    <div class="step-num-wrap">2</div>
+                    <div class="step-content"><h4>启用开发者模式</h4><p>点击右上角的 <strong>「开发者模式」</strong>开关，使其处于开启状态</p></div>
+                </div>
+                <div class="step-item">
+                    <div class="step-num-wrap">3</div>
+                    <div class="step-content"><h4>加载已解压的扩展</h4><p>点击左上角 <strong>「加载已解压的扩展程序」</strong> 按钮</p></div>
+                </div>
+                <div class="step-item">
+                    <div class="step-num-wrap">4</div>
+                    <div class="step-content"><h4>选择目录</h4><p>在弹出的文件夹选择对话框中，选中解压后的 <code>webrecorder</code> 目录（包含 manifest.json 的根目录），点击「选择文件夹」</p></div>
+                </div>
+                <div class="step-item">
+                    <div class="step-num-wrap">5</div>
+                    <div class="step-content"><h4>确认安装成功</h4><p>Chrome 工具栏出现 WebRecorder 图标，扩展卡片显示 "WebRecorder" 且无错误提示</p></div>
+                </div>
+            </div>
+
+            <h3 id="s-install-3">2.3 Edge 安装步骤</h3>
+            <p>Edge 基于 Chromium 内核，安装过程与 Chrome 几乎一致：</p>
+            <div class="steps-flow">
+                <div class="step-item">
+                    <div class="step-num-wrap">1</div>
+                    <div class="step-content"><h4>打开扩展管理页</h4><p>访问 <code>edge://extensions/</code></p></div>
+                </div>
+                <div class="step-item">
+                    <div class="step-num-wrap">2</div>
+                    <div class="step-content"><h4>开启开发者模式</h4><p>点击左下角的 <strong>「开发人员模式」</strong>开关</p></div>
+                </div>
+                <div class="step-item">
+                    <div class="step-num-wrap">3</div>
+                    <div class="step-content"><h4>加载扩展</h4><p>点击 <strong>「加载解压的扩展」</strong>→ 选择解压目录 → 完成</p></div>
+                </div>
+            </div>
+
+            <h3 id="s-install-4">2.4 其他 Chromium 浏览器</h3>
+            <p>由于 WebRecorder 使用了 <strong>Side Panel API</strong>（Chrome 114+）和 <strong>Manifest V3</strong> 规范，仅支持基于 Chromium 的现代浏览器：</p>
+            <table>
+                <thead><tr><th>浏览器</th><th>扩展管理地址</th><th>兼容性</th></tr></thead>
+                <tbody>
+                    <tr><td><b>Google Chrome</b></td><td><code>chrome://extensions/</code></td><td><span style="color:var(--color-success)">完全兼容</span> (推荐)</td></tr>
+                    <tr><td><b>Microsoft Edge</b></td><td><code>edge://extensions/</code></td><td><span style="color:var(--color-success)">完全兼容</span> (推荐)</td></tr>
+                    <tr><td><b>Arc Browser</b></td><td><code>arc://extensions/</code></td><td><span style="color:var(--color-success)">完全兼容</span></td></tr>
+                    <tr><td><b>Brave</b></td><td><code>brave://extensions/</code></td><td><span style="color:var(--color-success)">完全兼容</span></td></tr>
+                    <tr><td><b>Opera</b></td><td><code>opera://extensions/</code></td><td><span style="color:var(--color-warning)">部分兼容</span>（需开启实验性功能）</td></tr>
+                    <tr><td><b>Firefox</b></td><td><code>about:addons</code></td><td><span style="color:var(--color-danger)">不支持</span>（使用 WebExtensions API，不兼容 MV3）</td></tr>
+                </tbody>
+            </table>
+
+            <div class="info-card warn">
+                <div class="info-card-title"><i class="fas fa-exclamation-triangle"></i> 注意事项</div>
+                <ul style="margin:0;padding-left:20px;">
+                    <li>Chrome 版本要求 <b>114 或更高</b>（Side Panel API 的最低版本）</li>
+                    <li>每次更新扩展代码后，需要在 <code>chrome://extensions/</code> 页面点击 <strong>刷新按钮</strong>（或按 <kbd>F5</kbd> 刷新页面）</li>
+                    <li>如果扩展图标显示灰色/禁用状态，请检查是否有权限错误信息</li>
+                    <li><strong>不要删除解压后的源码目录</strong>，扩展是以目录形式引用的</li>
+                </ul>
+            </div>
+
+            <h3 id="s-install-5">2.5 验证安装成功</h3>
+            <p>完成加载后，通过以下方式验证扩展正常工作：</p>
+            <ol>
+                <li><strong>查看图标</strong>：浏览器工具栏右侧应出现 WebRecorder 的拼图图标</li>
+                <li><strong>点击图标</strong>：点击后弹出侧边栏面板（Side Panel），显示录制界面</li>
+                <li><strong>检查权限</strong>：如果首次使用，可能需要授予 "读取和更改网站数据" 等权限，请全部允许</li>
+                <li><strong>测试截图</strong>：打开任意网页，点击侧边栏中的截图按钮，验证能否正常捕获页面截图</li>
+            </ol>
+        </section>
+
+        <!-- ══════ 第3节：侧边栏录制操作 ══════ -->
+        <section class="section" id="s-record">
+            <div class="section-header"><span class="section-num">3</span><h2>侧边栏录制操作</h2></div>
+
+            <h3 id="s-record-1">3.1 打开 Side Panel</h3>
+            <p>WebRecorder 使用 Chrome 的 <strong>Side Panel API</strong> 提供持久化的侧边栏操作面板。打开方式有以下几种：</p>
+            <table>
+                <thead><tr><th>方式</th><th>操作</th></tr></thead>
+                <tbody>
+                    <tr><td><b>点击扩展图标</b></td><td>直接点击浏览器工具栏中的 WebRecorder 拼图图标</td></tr>
+                    <tr><td><b>右键菜单</b></td><td>右键点击扩展图标 → 选择「<strong>在侧边栏中打开</strong>」</td></tr>
+                    <tr><td><b>快捷键</b></td><td>部分浏览器支持 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> 快速切出侧边栏</td></tr>
+                    <tr><td><b>固定侧边栏</b></td><td>点击侧边栏顶部的 📌 图标可将面板固定在当前窗口</td></tr>
+                </tbody>
+            </table>
+
+            <div class="info-card tip">
+                <div class="info-card-title"><i class="fas fa-lightbulb"></i> 侧边栏优势</div>
+                <p>与传统 Popup 弹窗不同，Side Panel 在导航到其他页面时<strong>不会关闭</strong>，可以持续进行录制操作，非常适合跨页面操作流程的录制场景。</p>
+            </div>
+
+            <h3 id="s-record-2">3.2 开始/停止录制</h3>
+            <p>侧边栏顶部提供录制的核心控制按钮：</p>
+            
+            <h4>开始录制</h4>
+            <ol>
+                <li>打开目标网页（如要录制的应用页面）</li>
+                <li>打开 WebRecorder Side Panel</li>
+                <li>点击顶部工具栏的 <strong>「▶️ 开始录制」</strong>按钮</li>
+                <li>按钮变为红色 <strong>「⏹️ 停止录制」</strong>状态，表示录制进行中</li>
+                <li>此时点击网页中的任意元素即可自动截图并添加为步骤</li>
+            </ol>
+
+            <h4>停止录制</h4>
+            <ol>
+                <li>点击红色的 <strong>「⏹️ 停止录制」</strong>按钮</li>
+                <li>所有已捕获的截图步骤保留在列表中</li>
+                <li>可以进行编辑、排序、导出等后续操作</li>
+            </ol>
+
+            <h3 id="s-record-3">3.3 点击截图与步骤管理</h3>
+            <p>录制模式下，每次点击网页元素都会触发一次截图并创建一个步骤条目：</p>
+            <div class="feature-grid">
+                <div class="feature-card">
+                    <div class="feature-card-icon"><i class="fas fa-hand-pointer"></i></div>
+                    <h4>点击即截图</h4>
+                    <p>录制状态下，点击页面任意可见元素 → 自动截取该元素的屏幕区域 → 作为新步骤加入列表。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-card-icon"><i class="fas fa-list-ol"></i></div>
+                    <h4>步骤列表</h4>
+                    <p>侧边栏中间区域按时间顺序展示所有步骤缩略图，每个步骤包含截图预览和标题文字。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-card-icon"><i class="fas fa-image"></i></div>
+                    <h4>大图预览</h4>
+                    <p>点击步骤列表中的任意缩略图，可在侧边栏底部看到大尺寸截图预览。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-card-icon"><i class="fas fa-clock"></i></div>
+                    <h4>时间戳</h4>
+                    <p>每一步骤自动记录捕获时间，便于回溯操作顺序和时间线。</p>
+                </div>
+            </div>
+
+            <h3 id="s-record-4">3.4 步骤编辑操作</h3>
+            <p>每个步骤条目都支持丰富的编辑操作：</p>
+            <table>
+                <thead><tr><th>操作</th><th>方式</th><th>说明</th></tr></thead>
+                <tbody>
+                    <tr><td><b>编辑标题</b></td><td>点击步骤标题文字</td><td>进入编辑状态，修改描述文字后回车保存</td></tr>
+                    <tr><td><b>拖拽排序</b></td><td>按住步骤拖动</td><td>拖拽调整步骤顺序，松手后自动重排</td></tr>
+                    <tr><td><b>替换图片</b></td><td>拖拽新图片到步骤上</td><td>用新的截图替换当前步骤的图片</td></tr>
+                    <tr><td><b>删除步骤</b></td><td>点击步骤上的 ✕ 按钮</td><td>从列表中移除该步骤（不可恢复）</td></tr>
+                    <tr><td><b>进入编辑器</b></td><td>双击步骤图片</td><td>在新标签页打开图片编辑器进行深度标注</td></tr>
+                </tbody>
+            </table>
+
+            <h3 id="s-record-5">3.5 DOM 高亮截图模式</h3>
+            <p>侧边栏工具栏提供一个 <strong>DOM 高亮截图</strong>复选框（🔲 图标），开启后改变截图行为：</p>
+            <table>
+                <thead><tr><th>模式</th><th>行为</th></tr></thead>
+                <tbody>
+                    <tr><td><b>关闭</b>（默认）</td><td>点击元素 → 截取整个可视区域的屏幕截图</td></tr>
+                    <tr><td><b>开启</b>（高亮模式）</td><td>鼠标悬停时高亮当前 DOM 元素边界框 → 点击时仅截取该元素的精确区域截图</td></tr>
+                </tbody>
+            </table>
+            <div class="info-card tip">
+                <div class="info-card-title"><i class="fas fa-lightbulb"></i> 使用建议</div>
+                <p>当需要精确截取某个按钮、表单或卡片区域时，开启此模式可以获得更精准的局部截图效果。对于全页面操作流程记录，建议保持关闭状态以获得完整的上下文截图。</p>
+            </div>
+
+            <h3 id="s-record-6">3.6 拖拽和粘贴上传图片</h3>
+            <p>除了点击截图外，WebRecorder 还支持手动添加外部图片作为步骤：</p>
+            <ul>
+                <li><strong>拖拽上传</strong>：从文件管理器或另一个浏览器标签页拖拽图片文件到侧边栏区域，自动添加为新步骤</li>
+                <li><strong>粘贴上传</strong>：复制剪贴板中的图片（如从其他工具复制的截图），然后在侧边栏区域按 <kbd>Ctrl</kbd>+<kbd>V</kbd>（Mac 上 <kbd>⌘</kbd>+<kbd>V</kbd>）粘贴</li>
+                <li><strong>用途</strong>：适用于需要混合使用自动截图和手动插入参考图的场景（如设计稿对比、标注说明等）</li>
+            </ul>
+        </section>
+
+        <!-- ══════ 第4节：HAR 网络录制 ══════ -->
+        <section class="section" id="s-har">
+            <div class="section-header"><span class="section-num">4</span><h2>HAR 网络录制</h2></div>
+
+            <h3 id="s-har-1">4.1 启动/停止 HAR 录制</h3>
+            <p>WebRecorder 内置了强大的 <strong>HTTP Archive (HAR)</strong> 网络请求录制功能，可完整捕获浏览器发出的所有 HTTP/HTTPS 请求及响应数据。</p>
+            
+            <div class="steps-flow">
+                <div class="step-item">
+                    <div class="step-num-wrap">1</div>
+                    <div class="step-content"><h4>启动 HAR 录制</h4><p>点击侧边栏工具栏中的 <strong>🌐 按钮</strong>（地球图标），HAR 录制引擎开始工作</p></div>
+                </div>
+                <div class="step-item">
+                    <div class="step-num-wrap">2</div>
+                    <div class="step-content"><h4>执行操作</h4><p>在目标网页上进行各种操作（点击链接、提交表单、AJAX 请求等）</p></div>
+                </div>
+                <div class="step-item">
+                    <div class="step-num-wrap">3</div>
+                    <div class="step-content"><h4>实时观察</h4><p>侧边栏实时显示捕获到的请求数量、成功率、失败数等统计信息</p></div>
+                </div>
+                <div class="step-item">
+                    <div class="step-num-wrap">4</div>
+                    <div class="step-content"><h4>停止并导出</h4><p>再次点击 🌐 按钮停止录制 → 可选择导出为 .har 文件或合并到录制数据中</p></div>
+                </div>
+            </div>
+
+            <h3 id="s-har-2">4.2 实时统计面板</h3>
+            <p>HAR 录制过程中，侧边栏显示实时统计数据：</p>
+            <div class="feature-grid">
+                <div class="feature-card">
+                    <div class="feature-card-icon"><i class="fas fa-arrow-up"></i></div>
+                    <h4>总请求数</h4>
+                    <p>本次录制会话中捕获的全部 HTTP 请求数量（包括 XHR/Fetch/静态资源等）。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-card-icon" style="background:linear-gradient(135deg,rgba(0,168,112,0.1),rgba(0,168,112,0.05));"><i class="fas fa-check-circle" style="color:#00a870;"></i></div>
+                    <h4>成功请求</h4>
+                    <p>HTTP 状态码为 2xx/3xx 的请求数量，代表正常响应。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-card-icon" style="background:linear-gradient(135deg,rgba(255,61,113,0.1),rgba(255,61,113,0.05));"><i class="fas fa-times-circle" style="color:#ff3d71;"></i></div>
+                    <h4>失败请求</h4>
+                    <p>HTTP 状态码为 4xx/5xx 或网络错误的请求数量，用于排查接口问题。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-card-icon"><i class="fas fa-stopwatch"></i></div>
+                    <h4>录制时长</h4>
+                    <p>从启动 HAR 到当前的累计时间，方便评估测试覆盖范围。</p>
+                </div>
+            </div>
+
+            <h3 id="s-har-3">4.3 HAR 文件导出与分析</h3>
+            <p>停止 HAR 录制后，可以通过导出菜单获取标准 HAR 格式的数据文件：</p>
+            <table>
+                <thead><tr><th>导出项</th><th>格式</th><th>说明</th></tr></thead>
+                <tbody>
+                    <tr><td><b>.har 文件</b></td><td>JSON (HAR 1.2)</td><td>符合 W3C HAR 规范的标准文件，可用 Chrome DevTools / Fiddler / Charles 等工具直接打开分析</td></tr>
+                    <tr><td><b>合并到录制</b></td><td>内部数据</td><td>将 HAR 数据关联到当前步骤列表，导出时一并打包</td></tr>
+                </tbody>
+            </table>
+
+            <div class="info-card info">
+                <div class="info-card-title"><i class="fas fa-info-circle"></i> HAR 数据结构</div>
+                <p>每条 HAR 记录包含：请求 URL / HTTP 方法 / 请求头 / 请求体 / 响应状态码 / 响应头 / 响应体 / 耗时 / 时间戳 / MIME 类型 / Cookie 等<strong>完整链路信息</strong>。</p>
+            </div>
+
+            <h3 id="s-har-4">4.4 双引擎录制机制</h3>
+            <p>WebRecorder 采用 <strong>双引擎架构</strong> 来确保 HAR 录制的完整性和可靠性：</p>
+            <table>
+                <thead><tr><th>引擎</th><th>API</th><th>能力</th><th>适用场景</th></tr></thead>
+                <tbody>
+                    <tr><td><b>WebRequest 引擎</b></td><td><code>chrome.webRequest</code></td><td>监听所有请求/响应头部</td><td>通用场景（性能开销低）</td></tr>
+                    <tr><td><b>Debugger 引擎</b></td><td><code>chrome.debugger</code></td><td>附加调试协议，可获取完整响应体</td><td>需要响应体内容的场景</td></tr>
+                </tbody>
+            </table>
+            <p>两套引擎协同工作：WebRequest 负责<strong>轻量级头部监控</strong>（覆盖面广），Debugger 按<strong>按需激活</strong>来获取特定域名的完整请求/响应体数据（如 API 接口调用详情）。</p>
+        </section>
+
+        <!-- ══════ 第5节：多格式导出 ══════ -->
+        <section class="section" id="s-export">
+            <div class="section-header"><span class="section-num">5</span><h2>多格式导出</h2></div>
+            <p>点击侧边栏工具栏的 <strong>「📤 导出」</strong>按钮展开下拉菜单，共支持 <strong>9 种</strong>导出格式：</p>
+
+            <h3 id="s-export-1">5.1 文档类导出</h3>
+            <table>
+                <thead><tr><th>格式</th><th>输出</th><th>特点</th><th>适用场景</th></tr></thead>
+                <tbody>
+                    <tr><td><b>Markdown</b></td><td><code>.md</code></td><td>纯文本标记，体积小</td><td>技术文档、Wiki 编写、Git 提交说明</td></tr>
+                    <tr><td><b>长图</b></td><td><code>.png</code></td><td>所有步骤纵向拼接为一张长图</td><td>分享到即时通讯工具、嵌入报告</td></tr>
+                    <tr><td><b>Word</b></td><td><code>.docx</code></td><td>富文本文档，保留格式排版</td><td>正式报告、GJB 文档素材</td></tr>
+                    <tr><td><b>PDF</b></td><td><code>.pdf</code></td><td>固定版式打印格式</td><td>打印分发、归档存档</td></tr>
+                    <tr><td><b>HTML</b></td><td><code>.html</code></td><td>自包含网页文件</td><td>离线浏览、嵌入其他系统</td></tr>
+                </tbody>
+            </table>
+
+            <h3 id="s-export-2">5.2 视频导出与转场动画</h3>
+            <p>WebRecorder 支持<strong>视频导出</strong>功能，将步骤序列渲染为带转场动画的视频文件：</p>
+            
+            <h4>支持的转场效果（7 种）</h4>
+            <table>
+                <thead><tr><th>转场类型</th><th>效果描述</th></tr></thead>
+                <tbody>
+                    <tr><td><b>淡入淡出 (Fade)</b></td><td>当前帧渐隐、下一帧渐显，最经典自然的过渡</td></tr>
+                    <tr><td><b>滑动 (Slide)</b></td><td>下一帧从左侧/右侧滑入覆盖当前帧</td></tr>
+                    <tr><td><b>缩放 (Zoom)</b></td><td>当前帧缩小消失、下一帧从小到大放大出现</td></tr>
+                    <tr><td><b>翻转 (Flip)</b></td><td>类似翻页效果的 3D 翻转动效</td></tr>
+                    <tr><td><b>擦除 (Wipe)</b></td><td>下一帧像窗帘一样从一侧展开覆盖</td></tr>
+                    <tr><td><b>圆形扩散 (Circle)</b></td><td>下一帧从圆形区域向外扩散显现</td></tr>
+                    <tr><td><b>随机 (Random)</b></td><td>每次随机选择上述一种效果</td></tr>
+                </tbody>
+            </table>
+
+            <h4>视频参数设置</h4>
+            <p>在设置中心 (<code>settings.html</code>) 可调整以下参数：</p>
+            <table>
+                <thead><tr><th>参数</th><th>说明</th><th>默认值</th></tr></thead>
+                <tbody>
+                    <tr><td><b>帧时长</b></td><td>每张截图在视频中的停留时间</td><td>3 秒</td></tr>
+                    <tr><td><b>转场时长</b></td><td>过渡动画的持续时间</td><td>0.8 秒</td></tr>
+                    <tr><td><b>默认转场</b></td><td>使用的转场效果类型</td><td>淡入淡出</td></tr>
+                </tbody>
+            </table>
+
+            <h3 id="s-export-3">5.3 数据类导出</h3>
+            <table>
+                <thead><tr><th>格式</th><th>输出</th><th>说明</th></tr></thead>
+                <tbody>
+                    <tr><td><b>JSON</b></td><td><code>.json</code></td><td>完整的录制数据（步骤数组/截图 Base64/时间戳/HAR 数据等），可用于二次开发或数据迁移</td></tr>
+                    <tr><td><b>HAR 文件</b></td><td><code>.har</code></td><td>独立的 HTTP Archive 文件，仅包含网络录制数据</td></tr>
+                    <tr><td><b>导出到 AgentRunner</b></td><td>POST 请求</td><td>通过弹窗填写工程名/URL/描述后，POST 到 <code>/api/v1/webrecoreder</code> 接口同步到服务端</td></tr>
+                </tbody>
+            </table>
+
+            <div class="info-card tip">
+                <div class="info-card-title"><i class="fas fa-lightbulb"></i> 导出技巧</div>
+                <ul style="margin:0;padding-left:20px;">
+                    <li><b>GJB 文档场景</b>：导出 Word (.docx)，配合图片编辑器的标注功能生成高质量操作手册</li>
+                    <li><b>快速分享</b>：导出长图（PNG），一张图片包含所有步骤，适合发微信群或钉钉</li>
+                    <li><b>数据备份</b>：定期导出 JSON 作为完整的录制数据离线备份</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- ══════ 第6节：图片编辑器 ══════ -->
+        <section class="section" id="s-editor">
+            <div class="section-header"><span class="section-num">6</span><h2>图片编辑器</h2></div>
+
+            <h3 id="s-editor-1">6.1 编辑器入口</h3>
+            <p>WebRecorder 内置了一款专业的 Canvas 图片编辑器，可通过以下方式打开：</p>
+            <table>
+                <thead><tr><th>入口</th><th>操作</th></tr></thead>
+                <tbody>
+                    <tr><td><b>从步骤列表</b></td><td>在侧边栏中<strong>双击</strong>任意步骤的截图缩略图</td></tr>
+                    <tr><td><b>从导出前</b></td><td>某些导出路径提供「先编辑再导出」选项</td></tr>
+                    <tr><td><b>直接访问</b></td><td>URL 参数：<code>chrome-extension://xxx/editor.html?url=...</code></td></tr>
+                </tbody>
+            </table>
+
+            <h3 id="s-editor-2">6.2 12 种工具一览</h3>
+            <table>
+                <thead><tr><th>分类</th><th>工具</th><th>图标</th><th>用途</th></tr></thead>
+                <tbody>
+                    <tr><td rowspan="2"><b>基础</b></td><td>选择工具</td><td>⚪</td><td>选中已绘制的元素，支持移动/调整大小/删除</td></tr>
+                    <tr><td>裁剪</td><td>✂️</td><td>框选区域裁剪图片到指定范围</td></tr>
+                    <tr><td rowspan="3"><b>绘制</b></td><td>文字</td><td>T</td><td>添加文本标注（支持粗体/斜体/下划线，颜色+字号可调）</td></tr>
+                    <tr><td>画笔</td><td>🖌️</td><td>自由手绘线条（颜色+粗细可调）</td></tr>
+                    <tr><td>箭头</td><td>➡️</td><td>绘制带箭头的直线指示标注</td></tr>
+                    <tr><td rowspan="2"><b>形状</b></td><td>椭圆</td><td>⭕</td><td>绘制椭圆或正圆边框</td></tr>
+                    <tr><td>矩形</td><td>⬜</td><td>绘制矩形或正方形边框</td></tr>
+                    <tr><td><b>特效</b></td><td>高亮</td><td>🔆</td><td>半透明荧光笔效果（黄色，opacity 0.3）</td></tr>
+                    <tr><td><b>标记</b></td><td>序号</td><td>①</td><td>放置 ①~⑩ 数字圆圈序号标记</td></tr>
+                    <tr><td><b>隐私</b></td><td>马赛克</td><td>🔲</td><td>区域像素模糊化处理（强度+大小可调）</td></tr>
+                    <tr><td rowspan="2"><b>辅助</b></td><td>网格</td><td>⊞</td><td>显示/隐藏 50px 间距参考网格线</td></tr>
+                    <tr><td>撤销</td><td>↶</td><td>撤销上一步操作（完整历史栈）</td></tr>
+                </tbody>
+            </table>
+
+            <h3 id="s-editor-3">6.3 主题切换与 JSON 导入导出</h3>
+            <h4>3 种主题</h4>
+            <div class="feature-grid">
+                <div class="feature-card"><div class="feature-card-icon" style="background:linear-gradient(135deg,#ffffff,#f5f7fa);border:1px solid #ddd;"><i class="fas fa-sun" style="color:#333;"></i></div><h4>浅色主题</h4><p>白底灰字，适合日间办公环境。</p></div>
+                <div class="feature-card"><div class="feature-card-icon" style="background:linear-gradient(135deg,#0f172a,#1e293b);"><i class="fas fa-moon"></i></div><h4>深色主题</h4><p>暗底亮字，护眼且现代感强。</p></div>
+                <div class="feature-card"><div class="feature-card-icon" style="background:linear-gradient(135deg,#1e293b,#0f172a);border:1px solid #334155;"><i class="fas fa-adjust"></i></div><h4>蓝色主题</h4><p>深蓝背景，科技感配色方案。</p></div>
+            </div>
+
+            <h4>JSON 导入导出</h4>
+            <table>
+                <thead><tr><th>操作</th><th>说明</th></tr></thead>
+                <tbody>
+                    <tr><td><b>💾 导出 JSON</b></td><td>将画布上所有标注图层导出为 JSON 文件（含类型/坐标/颜色/粗细/文本/字体样式等完整属性）</td></tr>
+                    <tr><td><b>📂 导入 JSON</b></td><td>从之前导出的 JSON 文件恢复所有标注图层，支持跨会话复用标注模板</td></tr>
+                    <tr><td><b>典型用法</b></td><td>制作一套标准标注模板（如固定的标题框/水印/版权信息），后续批量应用到不同截图</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- ══════ 第7节：设置中心 ══════ -->
+        <section class="section" id="s-settings">
+            <div class="section-header"><span class="section-num">7</span><h2>设置中心</h2></div>
+            <p>点击侧边栏工具栏的 <strong>⚙️ 设置</strong>按钮（或在扩展管理页面点击「选项」）打开设置中心 (<code>settings.html</code>)。</p>
+
+            <h3 id="s-settings-1">7.1 GitHub 图床配置</h3>
+            <p>WebRecorder 支持<strong>自动上传截图到 GitHub 仓库</strong>并通过 jsDelivr CDN 加速访问，非常适合需要外链图片的场景（如发布到 Markdown 平台、论坛等）。</p>
+
+            <h4>配置参数</h4>
+            <table>
+                <thead><tr><th>字段</th><th>说明</th><th>示例</th></tr></thead>
+                <tbody>
+                    <tr><td><b>GitHub Token</b></td><td>Personal Access Token（需 repo 权限）</td><td><code>ghp_xxxxxxxxxxxx</code></td></tr>
+                    <tr><td><b>仓库地址</b></td><td>目标 GitHub 仓库（owner/repo 格式）</td><td><code>myuser/screenshots</code></td></tr>
+                    <tr><td><b>分支名</b></td><td>上传到的分支</td><td><code>main</code></td></tr>
+                    <tr><td><b>存储路径</b></td><td>仓库内的存储目录</td><td><code>screenshots/2026/04/</code></td></tr>
+                </tbody>
+            </table>
+
+            <h4>工作机制</h4>
+            <ol>
+                <li>用户截图或编辑完成后，点击「上传到 GitHub」</li>
+                <li>扩展通过 GitHub API 将图片 Push 到指定仓库的对应日期目录下</li>
+                <li>返回 <code>https://cdn.jsdelivr.net/gh/{owner}/{repo}@main/{path}</code> 格式的 CDN 链接</li>
+                <li>CDN 链接自动复制到剪贴板，可直接粘贴到 Markdown 或 HTML 中使用</li>
+            </ol>
+
+            <div class="info-card warn">
+                <div class="info-card-title"><i class="fas fa-exclamation-triangle"></i> 安全提示</div>
+                <ul style="margin:0;padding-left:20px;">
+                    <li>GitHub Token 具有仓库写入权限，请妥善保管，勿泄露给他人</li>
+                    <li>建议在 GitHub Settings 中创建专用的 Fine-grained Token，限制最小权限范围</li>
+                    <li>公开仓库中的图片将被所有人可见，注意隐私信息脱敏</li>
+                </ul>
+            </div>
+
+            <h3 id="s-settings-2">7.2 视频转场动画设置</h3>
+            <table>
+                <thead><tr><th>参数</th><th>说明</th><th>可选值</th><th>默认值</th></tr></thead>
+                <tbody>
+                    <tr><td><b>默认转场效果</b></td><td>导出视频时使用的过渡动画类型</td><td>Fade / Slide / Zoom / Flip / Wipe / Circle / Random</td><td>Fade</td></tr>
+                    <tr><td><b>帧时长</b></td><td>每张截图在视频中停留的秒数</td><td>1 ~ 10 秒</td><td>3 秒</td></tr>
+                    <tr><td><b>转场时长</b></td><td>过渡动画持续的秒数</td><td>0.3 ~ 2 秒</td><td>0.8 秒</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- ══════ 第8节：与 AgentRunner 配合工作流 ══════ -->
+        <section class="section" id="s-workflow">
+            <div class="section-header"><span class="section-num">8</span><h2>与 AgentRunner 配合工作流</h2></div>
+
+            <h3 id="s-workflow-1">8.1 导出到 AgentRunner</h3>
+            <p>在侧边栏导出菜单中选择 <strong>「导出到 AgentRunner」</strong>，弹出对接配置对话框：</p>
+            <table>
+                <thead><tr><th>字段</th><th>说明</th></tr></thead>
+                <tbody>
+                    <tr><td><b>工程名称</b></td><td>目标项目标识符（对应 UIRecorder 中的 project 名称）</td></tr>
+                    <tr><td><b>目标 URL</b></td><td>被录制的页面地址</td></tr>
+                    <tr><td><b>描述</b></td><td>本次录制的补充说明</td></tr>
+                </tbody>
+            </table>
+
+            <p>填写完成后点击「发送」，扩展将通过 <code>POST</code> 请求将录制数据推送到：</p>
+            <div class="info-card info">
+                <div class="info-card-title"><i class="fas fa-server"></i> 接收端点</div>
+                <p><code>POST /api/v1/webrecoreder</code></p>
+                <p>Body 包含完整的步骤数据（截图 Base64、标题、时间戳等），AgentRunner 服务端接收后写入对应的 filestorage 目录。</p>
+            </div>
+
+            <h3 id="s-workflow-2">8.2 推荐协作流程</h3>
+            <div class="arch-diagram">
+                <div class="arch-flow" style="flex-direction:column;align-items:stretch;gap:12px;">
+                    <div class="arch-box highlight" style="justify-content:space-between;display:flex;">
+                        <span><b>Step 1</b> — WebRecorder 录制</span>
+                        <span>浏览器扩展截图 + HAR 抓包</span>
+                    </div>
+                    <div class="arch-arrow" style="text-align:center;padding:4px 0;">⬇ 导出数据 ⬇</div>
+                    <div class="arch-box" style="justify-content:space-between;display:flex;">
+                        <span><b>Step 2</b> — 数据入库</span>
+                        <span>filestorage/ 目录存储</span>
+                    </div>
+                    <div class="arch-arrow" style="text-align:center;padding:4px 0;">⬇ 打开编辑 ⬇</div>
+                    <div class="arch-box" style="justify-content:space-between;display:flex;">
+                        <span><b>Step 3</b> — 深度编辑</span>
+                        <span>图片编辑 / OCR / AI 分析</span>
+                    </div>
+                    <div class="arch-arrow" style="text-align:center;padding:4px 0;">⬇ 导出交付物 ⬇</div>
+                    <div class="arch-box highlight" style="justify-content:space-between;display:flex;">
+                        <span><b>Step 4</b> — 输出交付物</span>
+                        <span>Word / PDF / GJB 文档 / 测试脚本</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ══════ 第9节：常见问题 ══════ -->
+        <section class="section" id="s-faq">
+            <div class="section-header"><span class="section-num">9</span><h2>常见问题</h2></div>
+
+            <div class="faq-item" id="s-faq-1" onclick="toggleFaq(this)">
+                <div class="faq-q"><i class="fas fa-chevron-down"></i>Q: 扩展安装后图标无反应 / 侧边栏打不开？</div>
+                <div class="faq-a"><div class="faq-a-inner">
+                    <p>按以下顺序排查：</p>
+                    <ol>
+                        <li>检查 <code>chrome://extensions/</code> 中 WebRecorder 卡片是否显示错误信息（红色警告）</li>
+                        <li>确认 Chrome 版本 >= 114（Side Panel API 要求）</li>
+                        <li>尝试点击扩展卡片的「刷新」按钮重新加载</li>
+                        <li>检查是否因权限问题被阻止——首次使用时需在弹窗中授权</li>
+                        <li>如果仍然无效，尝试完全移除扩展后重新加载解压目录</li>
+                    </ol>
+                </div></div>
+            </div>
+
+            <div class="faq-item" id="s-faq-2" onclick="toggleFaq(this)">
+                <div class="faq-q"><i class="fas fa-chevron-down"></i>Q: HAR 录制没有捕获到任何请求？</div>
+                <div class="faq-a"><div class="faq-a-inner">
+                    <p>可能原因：</p>
+                    <ul>
+                        <li><strong>页面未刷新</strong>：HAR 录制只捕获<strong>启动之后</strong>的新请求。请在启动 HAR 后刷新页面或重新操作</li>
+                        <li><strong>Debugger 未附加</strong>：某些安全策略严格的页面（CSP 限制）可能阻断 Debugger 协议，此时降级为 WebRequest 引擎只能捕获请求头</li>
+                        <li><strong>Service Worker 作用域</strong>：确保在正确的标签页上操作录制</li>
+                    </ul>
+                </div></div>
+            </div>
+
+            <div class="faq-item" id="s-faq-3" onclick="toggleFaq(this)">
+                <div class="faq-q"><i class="fas fa-chevron-down"></i>Q: 点击截图按钮后没有反应 / 截图空白？</div>
+                <div class="faq-a"><div class="faq-a-inner">
+                    <p>常见原因及解决：</p>
+                    <ul>
+                        <li><strong>Cross-Origin 限制</strong>：某些 iframe 嵌入页面由于跨域策略无法截图，请尝试在顶级页面操作</li>
+                        <li><strong>Content Script 未注入</strong>：检查 <code>chrome://extensions/</code> → WebRecorder 详情 → 「Host permissions」是否包含了目标网站域名</li>
+                        <li><strong>页面尚未完全加载</strong>：等待页面渲染完成后再点击截图</li>
+                        <li><strong>浏览器安全策略</strong>：部分企业内网或银行页面禁止扩展脚本注入</li>
+                    </ul>
+                </div></div>
+            </div>
+
+            <div class="faq-item" id="s-faq-4" onclick="toggleFaq(this)">
+                <div class="faq-q"><i class="fas fa-chevron-down"></i>Q: 导出 Word/PDF/视频 失败？</div>
+                <div class="faq-a"><div class="faq-a-inner">
+                    <p>通常由以下原因导致：</p>
+                    <ul>
+                        <li><strong>步骤数量过多</strong>：超过 100 张截图的长图/Word/PDF 导出可能内存不足，建议分批导出</li>
+                        <li><b>视频导出依赖 FFmpeg</b>：如果浏览器环境未正确初始化编码器，视频导出可能失败</li>
+                        <li><b>替代方案</b>：先导出为 Markdown（最稳定），再用 Pandoc 等工具转为其他格式</li>
+                        <li><strong>字体缺失</strong>：导出的 Word/PDF 出现乱码，通常是系统中缺少对应的中文字体</li>
+                    </ul>
+                </div></div>
+            </div>
+
+            <div class="faq-item" id="s-faq-5" onclick="toggleFaq(this)">
+                <div class="faq-q"><i class="fas fa-chevron-down"></i>Q: 支持哪些浏览器？哪些不支持？</div>
+                <div class="faq-a"><div class="faq-a-inner">
+                    <p><b>支持</b>：Google Chrome (114+)、Microsoft Edge (114+)、Arc Browser、Brave —— 这些都是 Chromium 内核浏览器，完全兼容 Manifest V3 和 Side Panel API。<br><br>
+                    <b>不支持</b>：Firefox（使用不同的 WebExtensions API，不支持 Side Panel）、Safari（使用自己的扩展系统）。<br><br>
+                    <b>部分支持</b>：Opera 可以通过开启实验性功能勉强运行，但不保证稳定性，不推荐用于生产环境。</p>
+                </div></div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>WebRecorder 浏览器扩展（BS 录制）帮助手册 v2.2 &mdash; AgentRunner 平台</p>
+            <p style="margin-top:6px;">如有疑问或建议，请联系开发团队 | 最后更新：2026 年 4 月</p>
+        </footer>
+
+        </div><!-- end help-container -->
+        </main><!-- end help-content -->
+    </div><!-- end help-layout -->
+
+    <!-- 返回顶部 -->
+    <button class="back-to-top" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="返回顶部">
+        <i class="fas fa-chevron-up"></i>
+    </button>
+
+    <script>
+        // ===== TOC 导航高亮 + 折叠 + 左右联动 =====
+        const sections = document.querySelectorAll('.section[id]');
+        const tocGroups = document.querySelectorAll('.toc-nav-group');
+        const tocSubItems = document.querySelectorAll('.toc-sub-list a');
+        const tocNav = document.getElementById('tocNav');
+
+        const allAnchors = [];
+        sections.forEach(sec => { allAnchors.push({ id: sec.id, el: sec }); });
+        document.querySelectorAll('.section h3[id], .info-card[id], .faq-item[id]').forEach(el => {
+            if (!allAnchors.find(a => a.id === el.id)) allAnchors.push({ id: el.id, el: el });
+        });
+
+        function findSubItemByAnchor(anchorId) {
+            return Array.from(tocSubItems).find(item => item.getAttribute('href') === '#' + anchorId);
+        }
+        function findGroupByAnchor(anchorId) {
+            for (const g of tocGroups) {
+                const subLinks = g.querySelectorAll(':scope .toc-sub-list a');
+                for (const sl of subLinks) { if (sl.getAttribute('href') === '#' + anchorId) return g; }
+                if (g.querySelector(':scope > a').getAttribute('href') === '#' + anchorId) return g;
+            }
+            return document.querySelector(`.toc-nav-group[data-group="${anchorId}"]`);
+        }
+
+        // 点击父级标题
+        tocGroups.forEach(group => {
+            const link = group.querySelector(':scope > a');
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const isOpen = group.classList.contains('open');
+                tocGroups.forEach(g => g.classList.remove('open'));
+                if (!isOpen) group.classList.add('open');
+                const targetId = this.getAttribute('href');
+                if (targetId && targetId.startsWith('#')) {
+                    const target = document.querySelector(targetId);
+                    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+
+        // 点击子菜单项
+        tocSubItems.forEach(item => {
+            item.addEventListener('click', function(e) {
+                e.preventDefault();
+                const href = this.getAttribute('href');
+                if (href && href.startsWith('#')) {
+                    const target = document.querySelector(href);
+                    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+
+        // 左右联动核心：滚动 → 高亮TOC + 自动滚动
+        let lastActiveSub = null;
+        function updateActiveToc() {
+            const scrollY = window.scrollY + 80;
+            let currentAnchor = null;
+            for (let i = allAnchors.length - 1; i >= 0; i--) {
+                if (allAnchors[i].el.offsetTop <= scrollY) { currentAnchor = allAnchors[i].id; break; }
+            }
+            if (!currentAnchor) return;
+
+            document.querySelectorAll('.toc-nav-group > a').forEach(a => a.classList.remove('active'));
+            tocSubItems.forEach(a => a.classList.remove('active'));
+
+            const subItem = findSubItemByAnchor(currentAnchor);
+            const group = findGroupByAnchor(currentAnchor);
+
+            if (subItem) {
+                subItem.classList.add('active');
+                lastActiveSub = subItem;
+                if (group) group.classList.add('open');
+                group?.querySelector(':scope > a')?.classList.add('active');
+                requestAnimationFrame(() => {
+                    const navRect = tocNav.getBoundingClientRect();
+                    const itemRect = subItem.getBoundingClientRect();
+                    const offsetTop = itemRect.top - navRect.top - navRect.height / 2 + itemRect.height / 2;
+                    tocNav.scrollBy({ top: offsetTop, behavior: 'smooth' });
+                });
+            } else if (group) {
+                group.classList.add('open');
+                group.querySelector(':scope > a')?.classList.add('active');
+            }
+        }
+
+        window.addEventListener('scroll', updateActiveToc, { passive: true });
+        updateActiveToc();
+
+        // 返回顶部
+        const backToTop = document.getElementById('backToTop');
+        window.addEventListener('scroll', () => {
+            backToTop.classList.toggle('visible', window.scrollY > 400);
+        }, { passive: true });
+
+        // FAQ 折叠
+        window.toggleFaq = function(el) { el.classList.toggle('open'); };
+        document.querySelector('.faq-item')?.classList.add('open');
+    </script>
+</body>
+</html>

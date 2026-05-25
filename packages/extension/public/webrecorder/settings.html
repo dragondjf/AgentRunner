@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>WebRecorder - 设置</title>
+    <style>
+        :root {
+            --bg-primary: #f8f9fa;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #f1f3f4;
+            --text-primary: #202124;
+            --text-secondary: #5f6368;
+            --text-muted: #80868b;
+            --border-color: #dadce0;
+            --border-hover: #bdc1c6;
+            --shadow-light: rgba(60, 64, 67, 0.1);
+            --shadow-medium: rgba(60, 64, 67, 0.15);
+            --btn-primary: #1a73e8;
+            --btn-primary-hover: #1557b0;
+            --btn-success: #137333;
+            --btn-success-hover: #0d652d;
+            --btn-danger: #d93025;
+            --input-bg: #ffffff;
+            --input-border: #dadce0;
+            --input-border-focus: #1a73e8;
+            --focus-shadow: rgba(26, 115, 232, 0.2);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #202124;
+                --bg-secondary: #303134;
+                --bg-tertiary: #3c4043;
+                --text-primary: #e8eaed;
+                --text-secondary: #9aa0a6;
+                --text-muted: #80868b;
+                --border-color: #5f6368;
+                --border-hover: #80868b;
+                --input-bg: #303134;
+                --input-border: #5f6368;
+            }
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--btn-primary), #4285f4);
+            color: white;
+            padding: 32px;
+            border-radius: 16px;
+            margin-bottom: 32px;
+            box-shadow: 0 8px 24px var(--shadow-medium);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 500;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 16px;
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--btn-primary);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 24px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        .back-link:hover {
+            background: rgba(26, 115, 232, 0.1);
+            color: var(--btn-primary-hover);
+        }
+
+        .section {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 8px var(--shadow-light);
+            border: 1px solid var(--border-color);
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 500;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text-primary);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid var(--input-border);
+            border-radius: 8px;
+            font-size: 14px;
+            background: var(--input-bg);
+            color: var(--text-primary);
+            transition: all 0.2s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--input-border-focus);
+            box-shadow: 0 0 0 4px var(--focus-shadow);
+        }
+
+        .form-group input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .form-select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid var(--input-border);
+            border-radius: 8px;
+            font-size: 14px;
+            background: var(--input-bg);
+            color: var(--text-primary);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .form-select:focus {
+            outline: none;
+            border-color: var(--input-border-focus);
+            box-shadow: 0 0 0 4px var(--focus-shadow);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-width: 120px;
+        }
+
+        .btn-primary {
+            background: var(--btn-primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--btn-primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(26, 115, 232, 0.3);
+        }
+
+        .btn-success {
+            background: var(--btn-success);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: var(--btn-success-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(19, 115, 51, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .status-message {
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-top: 16px;
+            display: none;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .status-success {
+            background: #e6f4ea;
+            color: #137333;
+            border: 1px solid #ceead6;
+        }
+
+        .status-error {
+            background: #fce8e6;
+            color: #d93025;
+            border: 1px solid #f9dedc;
+        }
+
+        .help-card {
+            background: var(--bg-tertiary);
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+            margin-top: 20px;
+        }
+
+        .help-card strong {
+            color: var(--text-primary);
+        }
+
+        .help-card ol {
+            margin: 12px 0;
+            padding-left: 20px;
+        }
+
+        .help-card li {
+            margin-bottom: 6px;
+        }
+
+        .feature-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .toggle-info {
+            flex: 1;
+        }
+
+        .toggle-title {
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .toggle-desc {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 48px;
+            height: 24px;
+            background: var(--border-color);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .toggle-switch.active {
+            background: var(--btn-primary);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.2s;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(24px);
+        }
+
+        @media (max-width: 768px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .container {
+                padding: 16px;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="#" class="back-link" id="backToSidepanel">
+            ← 返回主界面
+        </a>
+        
+        <div class="header">
+            <h1>⚙️ WebRecorder 设置</h1>
+            <p>配置您的 GitHub 图床和其他选项</p>
+        </div>
+        
+        <div class="section">
+            <h2 class="section-title">
+                📁 GitHub 图床配置
+            </h2>
+            
+            <div class="feature-toggle">
+                <div class="toggle-info">
+                    <div class="toggle-title">启用 GitHub 图床</div>
+                    <div class="toggle-desc">自动将截图上传到 GitHub 仓库并使用 CDN 加速</div>
+                </div>
+                <div class="toggle-switch" id="githubToggle"></div>
+            </div>
+            
+            <div id="githubConfig" style="display: none;">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="githubOwner">仓库所有者</label>
+                        <input type="text" id="githubOwner" placeholder="例如: username">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="githubRepo">仓库名称</label>
+                        <input type="text" id="githubRepo" placeholder="例如: my-images">
+                    </div>
+                    
+                    <div class="form-group full-width">
+                        <label for="githubToken">访问令牌 (Personal Access Token)</label>
+                        <input type="password" id="githubToken" placeholder="ghp_xxxxxxxxxxxx">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="githubBranch">分支名称</label>
+                        <input type="text" id="githubBranch" placeholder="main" value="main">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="githubPath">根目录路径</label>
+                        <input type="text" id="githubPath" placeholder="images" value="images">
+                    </div>
+                </div>
+                
+                <div class="feature-toggle">
+                    <div class="toggle-info">
+                        <div class="toggle-title">按日期分层存储</div>
+                        <div class="toggle-desc">按年/月/日创建文件夹结构 (如: images/2024/01/15/)</div>
+                    </div>
+                    <div class="toggle-switch active" id="dateStructureToggle"></div>
+                </div>
+                
+                <div class="button-group">
+                    <button class="btn btn-primary" id="saveGithubConfig">
+                        💾 保存配置
+                    </button>
+                    <button class="btn btn-success" id="testGithubConnection">
+                        🔗 测试连接
+                    </button>
+                </div>
+                
+                <div id="githubStatus" class="status-message"></div>
+                
+                <div class="help-card">
+                    <strong>💡 配置说明：</strong>
+                    <ol>
+                        <li>在 GitHub 创建一个公开仓库用于存储图片</li>
+                        <li>生成 Personal Access Token（需要 repo 权限）：
+                            <br>GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token
+                        </li>
+                        <li>图片将按日期自动分层存储，便于管理</li>
+                        <li>使用 jsDelivr CDN 加速访问：<code>https://fastly.jsdelivr.net/gh/用户名/仓库名@分支/路径</code></li>
+                        <li>配置完成后，导出时图片将自动上传并生成 CDN 链接</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2 class="section-title">
+                🎬 视频导出设置
+            </h2>
+            
+            <div class="form-group">
+                <label for="transitionType">转场动画类型</label>
+                <select id="transitionType" class="form-select">
+                    <option value="random">随机转场动画</option>
+                    <option value="fade">淡入淡出</option>
+                    <option value="slide">滑动效果</option>
+                    <option value="zoom">缩放效果</option>
+                    <option value="flip">翻转效果</option>
+                    <option value="wipe">擦除效果</option>
+                    <option value="circle">圆形扩散</option>
+                </select>
+            </div>
+            
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="frameDuration">每帧显示时长 (毫秒)</label>
+                    <input type="number" id="frameDuration" placeholder="4000" value="4000" min="1000" max="10000" step="500">
+                </div>
+                
+                <div class="form-group">
+                    <label for="transitionDuration">转场动画时长 (毫秒)</label>
+                    <input type="number" id="transitionDuration" placeholder="800" value="800" min="200" max="2000" step="100">
+                </div>
+            </div>
+            
+            <div class="button-group">
+                <button class="btn btn-primary" id="saveVideoConfig">
+                    💾 保存视频设置
+                </button>
+            </div>
+            
+            <div id="videoStatus" class="status-message"></div>
+            
+            <div class="help-card">
+                <strong>💡 视频设置说明：</strong>
+                <ol>
+                    <li><strong>转场动画类型</strong>：选择视频中步骤间的过渡效果</li>
+                    <li><strong>随机转场动画</strong>：每次导出时随机选择不同的转场效果</li>
+                    <li><strong>固定转场动画</strong>：所有步骤间使用相同的转场效果</li>
+                    <li><strong>每帧显示时长</strong>：每个步骤在视频中的显示时间</li>
+                    <li><strong>转场动画时长</strong>：步骤间过渡动画的持续时间</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+    
+    <script src="bundles/github-uploader.min.js"></script>
+    <script src="bundles/settings.min.js"></script>
+</body>
+</html>

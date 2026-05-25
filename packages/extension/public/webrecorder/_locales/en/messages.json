@@ -1,0 +1,8 @@
+{
+   "description": {
+      "message": "A browser plugin that automatically captures screenshots and records steps with a single mouse click, supporting multi-format export"
+   },
+   "name": {
+      "message": "WebRecorder - step recording, automatic screenshot, multi-format export"
+   }
+}
