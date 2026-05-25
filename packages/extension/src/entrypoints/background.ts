@@ -7,6 +7,251 @@ import {
 	savePageAsHTML,
 } from '@/singlefile'
 
+// ── WebRecorder state (per-window recording state and steps) ──
+
+interface WebRecorderStep {
+	title: string
+	screenshot: string
+}
+
+interface WebRecorderWindowState {
+	isRecording: boolean
+	currentTabId: number | null
+	steps: WebRecorderStep[]
+}
+
+const webRecorderWindows = new Map<number, WebRecorderWindowState>()
+
+// Sidepanel connection tracking (multiple sidepanels in multiple windows)
+let sidepanelConnected = false
+const sidepanelConnections = new Map<chrome.runtime.Port, number>()
+
+function getWindowState(windowId: number): WebRecorderWindowState {
+	if (!webRecorderWindows.has(windowId)) {
+		webRecorderWindows.set(windowId, { isRecording: false, currentTabId: null, steps: [] })
+	}
+	return webRecorderWindows.get(windowId)!
+}
+
+function cleanupWindowRecording(windowId: number) {
+	const state = webRecorderWindows.get(windowId)
+	if (state && state.isRecording && state.currentTabId) {
+		chrome.tabs.sendMessage(state.currentTabId, { action: 'stopRecording' }).catch(() => {})
+	}
+	// Cleanup content scripts on all tabs
+	chrome.tabs.query({ windowId }, (tabs) => {
+		tabs.forEach((tab) => {
+			chrome.tabs.sendMessage(tab.id!, { action: 'cleanupOnPanelClose' }).catch(() => {})
+		})
+	})
+	webRecorderWindows.delete(windowId)
+}
+
+// ── WebRecorder message handlers ──
+
+async function handleWebRecorderMessage(
+	message: any,
+	_sender: chrome.runtime.MessageSender,
+	sendResponse: (response?: any) => void
+): Promise<boolean> {
+	try {
+		switch (message.action) {
+			case 'startRecording': {
+				const state = getWindowState(message.windowId)
+				state.isRecording = true
+				state.steps = []
+
+				// Get active tab, inject scripts, and activate content script recording
+				try {
+					const tabs = await chrome.tabs.query({ active: true, windowId: message.windowId })
+					if (tabs[0]?.id) {
+						const tabId = tabs[0].id
+						state.currentTabId = tabId
+						console.log('[WebRecorder] Injecting scripts into tab', tabId, tabs[0].url)
+
+						// Programmatic injection (guarantees injection even if page was open before ext reload)
+						await chrome.scripting
+							.executeScript({
+								target: { tabId, allFrames: false },
+								files: [
+									'webrecorder/bundles/zip-utils.min.js',
+									'webrecorder/bundles/content.min.js',
+								],
+							})
+							.catch(() => {
+								// Silently ignore — content script may already be injected
+							})
+
+						// Send startRecording to content script to activate click handlers
+						chrome.tabs.sendMessage(tabId, { action: 'startRecording' }).catch(() => {
+							console.warn('[WebRecorder] Failed to send startRecording to tab', tabId)
+						})
+					}
+				} catch {
+					// Extension may not have scripting permission for this page
+				}
+
+				sendResponse({ success: true })
+				return true
+			}
+
+			case 'stopRecording': {
+				const state = getWindowState(message.windowId)
+				state.isRecording = false
+
+				// Stop recording in content script
+				if (state.currentTabId) {
+					chrome.tabs.sendMessage(state.currentTabId, { action: 'stopRecording' }).catch(() => {})
+					state.currentTabId = null
+				}
+
+				sendResponse({ success: true })
+				return true
+			}
+
+			case 'getRecordingState': {
+				const state = getWindowState(message.windowId)
+				sendResponse({ isRecording: state.isRecording, windowId: message.windowId })
+				return true
+			}
+
+			case 'requestScreenshot': {
+				const dataUrl = await chrome.tabs.captureVisibleTab(_sender.tab?.windowId, {
+					format: 'png',
+				})
+				sendResponse({ dataUrl })
+				return true
+			}
+
+			case 'openInNewTab': {
+				await chrome.tabs.create({ url: message.url })
+				sendResponse({ success: true })
+				return true
+			}
+
+			case 'getGitHubConfig': {
+				const result = await chrome.storage.sync.get(['githubConfig'])
+				sendResponse({ githubConfig: result.githubConfig || {} })
+				return true
+			}
+
+			case 'setGitHubConfig': {
+				await chrome.storage.sync.set({ githubConfig: message.config })
+				sendResponse({ success: true })
+				return true
+			}
+
+			case 'getGitHubToggleState': {
+				const result = await chrome.storage.sync.get(['githubToggleEnabled'])
+				sendResponse({ enabled: result.githubToggleEnabled || false })
+				return true
+			}
+
+			case 'setGitHubToggleState': {
+				await chrome.storage.sync.set({ githubToggleEnabled: message.enabled })
+				sendResponse({ success: true })
+				return true
+			}
+
+			case 'getWindowSteps': {
+				const state = getWindowState(message.windowId)
+				sendResponse({ steps: state.steps, stepCount: state.steps.length })
+				return true
+			}
+
+			case 'updateWindowSteps': {
+				const state = getWindowState(message.windowId)
+				state.steps = message.steps || []
+				sendResponse({ success: true })
+				return true
+			}
+
+			case 'clearWindowSteps': {
+				const state = getWindowState(message.windowId)
+				state.steps = []
+				sendResponse({ status: 'done' })
+				return true
+			}
+
+			case 'captureScreenshot': {
+				const state = getWindowState(_sender.tab?.windowId || 0)
+
+				// Guard: only accept screenshots when recording
+				if (!state.isRecording) {
+					sendResponse({ status: 'not_recording' })
+					return true
+				}
+
+				console.log('[WebRecorder] captureScreenshot from', _sender.tab?.url)
+				const data = message.data
+				if (!data) {
+					sendResponse({ status: 'error', message: 'No capture data' })
+					return true
+				}
+
+				if (data.isDomHighlight && data.screenshot) {
+					// DOM highlight screenshot — use provided dataUrl directly
+					const stepIndex = state.steps.length + 1
+					const title = `第${stepIndex}步: ${data.title || '高亮元素截取'}`
+					state.steps.push({ title, screenshot: data.screenshot })
+					console.log('[WebRecorder] step saved:', title, '| total:', state.steps.length)
+					sendResponse({ status: 'done', stepCount: state.steps.length })
+				} else {
+					// Normal screenshot — capture visible tab
+					const dataUrl = await chrome.tabs.captureVisibleTab(_sender.tab?.windowId, {
+						format: 'png',
+					})
+					const stepIndex = state.steps.length + 1
+					const title = data.title ? `第${stepIndex}步: ${data.title}` : `第${stepIndex}步`
+					state.steps.push({ title, screenshot: dataUrl })
+					console.log('[WebRecorder] step saved:', title, '| total:', state.steps.length)
+					sendResponse({ status: 'done', stepCount: state.steps.length })
+				}
+				return true
+			}
+
+			case 'captureVisibleTab': {
+				const dataUrl = await chrome.tabs.captureVisibleTab(_sender.tab?.windowId, {
+					format: 'png',
+					quality: 100,
+				})
+				sendResponse({ screenshot: dataUrl })
+				return true
+			}
+
+			case 'downloadFile': {
+				const { dataUrl, filename } = message.data || {}
+				if (!dataUrl || !filename) {
+					sendResponse({ success: false, error: 'Missing dataUrl or filename' })
+					return true
+				}
+				await chrome.downloads.download({
+					url: dataUrl,
+					filename,
+					saveAs: false,
+				})
+				sendResponse({ success: true })
+				return true
+			}
+
+			case 'ping': {
+				sendResponse({ status: 'alive' })
+				return true
+			}
+
+			default:
+				return false // not a webrecorder message
+		}
+	} catch (error: any) {
+		console.error('[WebRecorder] Error handling message:', message.action, error)
+		sendResponse({
+			status: 'error',
+			error: error?.message || String(error),
+		})
+		return true
+	}
+}
+
 export default defineBackground(() => {
 	console.log('[Background] Service Worker started')
 
@@ -34,9 +279,145 @@ export default defineBackground(() => {
 		chrome.storage.local.set({ PageAgentExtUserAuthToken: userAuthToken })
 	})
 
+	// WebRecorder port connection (sidepanel → background)
+	chrome.runtime.onConnect.addListener((port) => {
+		if (port.name !== 'sidepanel') return
+
+		sidepanelConnected = true
+
+		port.onMessage.addListener((message) => {
+			if (message.action === 'setWindowId' && message.windowId) {
+				sidepanelConnections.set(port, message.windowId)
+				port.postMessage({ action: 'windowIdSet', windowId: message.windowId })
+			}
+		})
+
+		port.onDisconnect.addListener(() => {
+			const windowId = sidepanelConnections.get(port)
+			sidepanelConnections.delete(port)
+
+			if (sidepanelConnections.size === 0) {
+				sidepanelConnected = false
+			}
+
+			// Delayed cleanup: check if the window is still open with another sidepanel
+			setTimeout(async () => {
+				try {
+					let windowStillOpen = false
+					if (windowId) {
+						try {
+							await chrome.windows.get(windowId)
+							windowStillOpen = true
+						} catch {
+							windowStillOpen = false
+						}
+					}
+
+					if (!windowStillOpen && windowId) {
+						cleanupWindowRecording(windowId)
+					} else if (windowStillOpen && windowId) {
+						// Check if another sidepanel exists for this window
+						let hasOtherConnection = false
+						for (const [, wId] of sidepanelConnections) {
+							if (wId === windowId) {
+								hasOtherConnection = true
+								break
+							}
+						}
+						if (!hasOtherConnection) {
+							cleanupWindowRecording(windowId)
+						}
+					}
+				} catch {
+					if (windowId) cleanupWindowRecording(windowId)
+				}
+			}, 10)
+		})
+	})
+
+	// Cleanup recording state when window is closed
+	chrome.windows.onRemoved.addListener((windowId) => {
+		webRecorderWindows.delete(windowId)
+		for (const [port, wId] of sidepanelConnections) {
+			if (wId === windowId) sidepanelConnections.delete(port)
+		}
+		if (sidepanelConnections.size === 0) sidepanelConnected = false
+	})
+
+	// ── Tab event listeners for seamless tab-switch recording ──
+
+	// When user switches to a different tab, transfer recording state
+	chrome.tabs.onActivated.addListener(async (activeInfo) => {
+		const tab = await chrome.tabs.get(activeInfo.tabId)
+		const windowId = tab.windowId
+		const state = webRecorderWindows.get(windowId)
+
+		if (
+			sidepanelConnected &&
+			state &&
+			state.isRecording &&
+			activeInfo.tabId !== state.currentTabId
+		) {
+			console.log('[WebRecorder] Tab switched:', state.currentTabId, '→', activeInfo.tabId)
+
+			// Stop recording on old tab
+			if (state.currentTabId) {
+				chrome.tabs.sendMessage(state.currentTabId, { action: 'stopRecording' }).catch(() => {})
+			}
+
+			// Start recording on new tab (inject scripts if needed)
+			if (tab.status === 'complete') {
+				try {
+					await chrome.scripting
+						.executeScript({
+							target: { tabId: activeInfo.tabId, allFrames: false },
+							files: ['webrecorder/bundles/zip-utils.min.js', 'webrecorder/bundles/content.min.js'],
+						})
+						.catch(() => {})
+					chrome.tabs.sendMessage(activeInfo.tabId, { action: 'startRecording' }).catch(() => {})
+				} catch {
+					// Tab may be restricted or unavailable
+				}
+			}
+
+			state.currentTabId = activeInfo.tabId
+		}
+	})
+
+	// When the recorded page reloads/navigates, re-activate content script recording
+	chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+		const state = webRecorderWindows.get(tab.windowId)
+
+		if (
+			sidepanelConnected &&
+			state &&
+			state.isRecording &&
+			tabId === state.currentTabId &&
+			changeInfo.status === 'complete'
+		) {
+			console.log('[WebRecorder] Page reloaded on tab', tabId, '— re-activating recording')
+			chrome.tabs.sendMessage(tabId, { action: 'startRecording' }).catch(() => {})
+		}
+	})
+
 	// message proxy
 
 	chrome.runtime.onMessage.addListener((message, sender, sendResponse): true | undefined => {
+		// WebRecorder messages (action-based, not type-based)
+		if (message.action !== undefined && message.type === undefined) {
+			// Track whether sendResponse was called synchronously inside handleWebRecorderMessage.
+			// Chrome requires: sync sendResponse → return false/undefined; async → return true.
+			let responded = false
+			const trackedSend: typeof sendResponse = (resp) => {
+				responded = true
+				sendResponse(resp)
+			}
+			handleWebRecorderMessage(message, sender, trackedSend)
+			// If sendResponse was NOT called synchronously (async handler with await),
+			// return true to keep the message channel open.
+			return responded ? undefined : true
+		}
+
 		if (message.type === 'TAB_CONTROL') {
 			return handleTabControlMessage(message, sender, sendResponse)
 		} else if (message.type === 'PAGE_CONTROL') {

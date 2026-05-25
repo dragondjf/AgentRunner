@@ -1,8 +1,8 @@
-import { BarChart3, Globe, Sparkles } from 'lucide-react'
+import { BarChart3, Globe, Sparkles, Video } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
-export type SubModule = 'page-analyzer' | 'chart-expert'
+export type SubModule = 'page-analyzer' | 'chart-expert' | 'webrecorder'
 
 interface HomeNavProps {
 	onSelect: (module: SubModule) => void
@@ -33,6 +33,14 @@ const modules: ModuleCard[] = [
 		description: '导入 CSV/Excel/TSV 数据，生成专业的柱状图、折线图、饼图等可视化图表',
 		colorClass: 'text-emerald-600 dark:text-emerald-400',
 		bgClass: 'hover:bg-emerald-500/10 border-emerald-500/20 hover:border-emerald-500/40',
+	},
+	{
+		id: 'webrecorder',
+		icon: Video,
+		title: '网页操作录制',
+		description: '一键录制浏览器操作（截图+点击），支持 HAR 网络监控，导出 Markdown/Word/PDF',
+		colorClass: 'text-orange-600 dark:text-orange-400',
+		bgClass: 'hover:bg-orange-500/10 border-orange-500/20 hover:border-orange-500/40',
 	},
 ]
 

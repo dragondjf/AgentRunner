@@ -45,7 +45,17 @@ export default defineConfig({
 		name: '__MSG_extName__',
 		description: '__MSG_extDescription__',
 		homepage_url: 'https://alibaba.github.io/page-agent/',
-		permissions: ['tabs', 'tabGroups', 'sidePanel', 'storage', 'downloads', 'scripting'],
+		permissions: [
+			'tabs',
+			'tabGroups',
+			'sidePanel',
+			'storage',
+			'downloads',
+			'scripting',
+			'debugger',
+			'webRequest',
+			'webNavigation',
+		],
 		host_permissions: ['<all_urls>'],
 		icons: {
 			64: 'assets/page-agent-64.png',
@@ -53,6 +63,14 @@ export default defineConfig({
 		action: {
 			default_title: '__MSG_extActionTitle__',
 		},
+		content_scripts: [
+			{
+				all_frames: false,
+				js: ['webrecorder/bundles/zip-utils.min.js', 'webrecorder/bundles/content.min.js'],
+				matches: ['<all_urls>'],
+				run_at: 'document_idle',
+			},
+		],
 		web_accessible_resources: [
 			{
 				resources: ['main-world.js'],
@@ -64,6 +82,10 @@ export default defineConfig({
 			},
 			{
 				resources: ['chartmaker/*'],
+				matches: ['*://*/*'],
+			},
+			{
+				resources: ['webrecorder/*'],
 				matches: ['*://*/*'],
 			},
 		],

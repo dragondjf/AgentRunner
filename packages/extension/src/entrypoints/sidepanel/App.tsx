@@ -50,6 +50,7 @@ type View =
 	| { name: 'home' }
 	| { name: 'chat' }
 	| { name: 'chartmaker' }
+	| { name: 'webrecorder' }
 	| { name: 'config' }
 	| { name: 'history' }
 	| { name: 'history-detail'; sessionId: string }
@@ -243,6 +244,8 @@ export default function App() {
 			setView({ name: 'chat' })
 		} else if (mod === 'chart-expert') {
 			setView({ name: 'chartmaker' })
+		} else if (mod === 'webrecorder') {
+			setView({ name: 'webrecorder' })
 		}
 	}, [])
 
@@ -563,6 +566,33 @@ export default function App() {
 						src={chrome.runtime.getURL('chartmaker/index.html')}
 						className="w-full h-full border-0"
 						title="图表制作专家"
+					/>
+				</main>
+			</div>
+		)
+	}
+
+	if (view.name === 'webrecorder') {
+		return (
+			<div className="flex flex-col h-screen bg-background">
+				<header className="flex items-center gap-2 border-b px-3 py-2">
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						onClick={handleGoHome}
+						className="cursor-pointer"
+						aria-label="返回首页"
+						title="返回首页"
+					>
+						<Home className="size-4" />
+					</Button>
+					<span className="text-sm font-medium text-foreground">网页操作录制</span>
+				</header>
+				<main className="flex-1">
+					<iframe
+						src={chrome.runtime.getURL('webrecorder/sidepanel.html')}
+						className="w-full h-full border-0"
+						title="网页操作录制"
 					/>
 				</main>
 			</div>
