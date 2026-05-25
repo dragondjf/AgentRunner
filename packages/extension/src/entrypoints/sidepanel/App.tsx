@@ -2,6 +2,7 @@ import {
 	AlertTriangle,
 	CheckCircle2,
 	Download,
+	FileDown,
 	Globe,
 	History,
 	LayoutGrid,
@@ -151,6 +152,8 @@ export default function App() {
 	// Header action loading states (compact icon buttons)
 	const [headerExtracting, setHeaderExtracting] = useState(false)
 	const [headerProbing, setHeaderProbing] = useState(false)
+	const [headerSaving, setHeaderSaving] = useState(false)
+	const [sfStage, setSfStage] = useState('')
 
 	const {
 		status,
@@ -188,6 +191,24 @@ export default function App() {
 			historyRef.current.scrollTop = historyRef.current.scrollHeight
 		}
 	}, [history, activity, chatTurns, quickExtracts])
+
+	// Listen for SingleFile progress messages from background
+	useEffect(() => {
+		const handler = (message: any) => {
+			if (message.type === 'SINGLEFILE_PROGRESS') {
+				const stageMap: Record<string, string> = {
+					injecting: '注入中...',
+					saving: '捕获中...',
+					downloading: '下载中...',
+				}
+				setSfStage(stageMap[message.stage] || message.stage)
+			}
+		}
+		chrome.runtime.onMessage.addListener(handler)
+		return () => {
+			chrome.runtime.onMessage.removeListener(handler)
+		}
+	}, [])
 
 	const runTask = useCallback(
 		(task: string) => {
@@ -306,6 +327,45 @@ export default function App() {
 	const handleSmartProbeError = useCallback((errorMsg: string) => {
 		setProbing(false)
 		console.error('[SmartProbe] Error:', errorMsg)
+	}, [])
+
+	// ── SingleFile save page handler ──
+
+	const handleHeaderSavePage = useCallback(async () => {
+		setHeaderSaving(true)
+		setSfStage('注入中...')
+		try {
+			const tabs = await chrome.tabs.query({ active: true, currentWindow: true })
+			const tabId = tabs[0]?.id
+			if (!tabId) throw new Error('找不到当前标签页')
+
+			// Send save request to PageAgent background
+			const response: { success?: boolean; error?: string; filename?: string } =
+				await chrome.runtime.sendMessage({
+					type: 'SINGLEFILE_SAVE',
+					tabId,
+				})
+
+			if (response?.success) {
+				setSfStage('完成')
+				setTimeout(() => {
+					setSfStage('')
+					setHeaderSaving(false)
+				}, 1500)
+			} else {
+				setSfStage('失败')
+				setTimeout(() => {
+					setSfStage('')
+					setHeaderSaving(false)
+				}, 2500)
+			}
+		} catch (err) {
+			setSfStage('失败')
+			setTimeout(() => {
+				setSfStage('')
+				setHeaderSaving(false)
+			}, 2500)
+		}
 	}, [])
 
 	// ── Header compact icon button handlers ──
@@ -588,6 +648,23 @@ export default function App() {
 							<MousePointer2 className="size-3.5" />
 						)}
 						<span>智能探针(选择元素)</span>
+					</Button>
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={handleHeaderSavePage}
+						disabled={isRunning || headerSaving}
+						className={cn(
+							'cursor-pointer text-[11px] h-6 px-2 gap-1',
+							'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
+						)}
+					>
+						{headerSaving ? (
+							<div className="size-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+						) : (
+							<FileDown className="size-3.5" />
+						)}
+						<span>{headerSaving && sfStage ? sfStage : '保存网页'}</span>
 					</Button>
 				</div>
 				<div className="flex items-center gap-1.5">

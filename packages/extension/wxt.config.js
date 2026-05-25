@@ -45,7 +45,7 @@ export default defineConfig({
 		name: '__MSG_extName__',
 		description: '__MSG_extDescription__',
 		homepage_url: 'https://alibaba.github.io/page-agent/',
-		permissions: ['tabs', 'tabGroups', 'sidePanel', 'storage'],
+		permissions: ['tabs', 'tabGroups', 'sidePanel', 'storage', 'downloads', 'scripting'],
 		host_permissions: ['<all_urls>'],
 		icons: {
 			64: 'assets/page-agent-64.png',
@@ -56,6 +56,10 @@ export default defineConfig({
 		web_accessible_resources: [
 			{
 				resources: ['main-world.js'],
+				matches: ['*://*/*'],
+			},
+			{
+				resources: ['singlefile/*'],
 				matches: ['*://*/*'],
 			},
 		],

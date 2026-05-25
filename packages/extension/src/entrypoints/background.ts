@@ -1,5 +1,11 @@
 import { handlePageControlMessage } from '@/agent/RemotePageController.background'
 import { handleTabControlMessage, setupTabEventsPort } from '@/agent/TabsController.background'
+import {
+	initSingleFileBridge,
+	initSingleFileListener,
+	onTabRemoved,
+	savePageAsHTML,
+} from '@/singlefile'
 
 export default defineBackground(() => {
 	console.log('[Background] Service Worker started')
@@ -7,6 +13,17 @@ export default defineBackground(() => {
 	// tab change events
 
 	setupTabEventsPort()
+
+	// Init SingleFile bridge (handles lazyTimeout, frameTree, fetch messages)
+	const removeSingleFileBridge = initSingleFileBridge()
+
+	// Init SingleFile message listener (handles download messages)
+	const removeSingleFileListener = initSingleFileListener()
+
+	// Clean up SingleFile state on tab removal
+	chrome.tabs.onRemoved.addListener((tabId) => {
+		onTabRemoved(tabId)
+	})
 
 	// generate user auth token
 
@@ -24,6 +41,9 @@ export default defineBackground(() => {
 			return handleTabControlMessage(message, sender, sendResponse)
 		} else if (message.type === 'PAGE_CONTROL') {
 			return handlePageControlMessage(message, sender, sendResponse)
+		} else if (message.type === 'SINGLEFILE_SAVE') {
+			savePageAsHTML(message.tabId).then(sendResponse)
+			return true
 		} else {
 			sendResponse({ error: 'Unknown message type' })
 			return

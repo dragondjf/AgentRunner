@@ -1,0 +1,13 @@
+GNU AFFERO GENERAL PUBLIC LICENSE
+Version 3, 19 November 2007
+
+The bundled SingleFile scripts in this directory are part of SingleFile-MV3
+(https://github.com/gildas-lormeau/SingleFile-MV3), licensed under AGPL-3.0-or-later.
+
+Copyright (C) 2010-2020 Gildas Lormeau
+
+These files are UNMODIFIED versions distributed under the additional permission 
+per section 7 of the GNU AGPL version 3.
+
+The complete source code is available at:
+https://github.com/gildas-lormeau/SingleFile-MV3
