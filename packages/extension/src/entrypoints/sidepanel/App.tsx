@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { AiChatExporter } from '@/components/AiChatExporter'
 import { ConfigPanel } from '@/components/ConfigPanel'
 import { ConversationSelector } from '@/components/ConversationSelector'
 import { DataTableView } from '@/components/DataTableView'
@@ -51,6 +52,7 @@ type View =
 	| { name: 'chat' }
 	| { name: 'chartmaker' }
 	| { name: 'webrecorder' }
+	| { name: 'ai-chat-exporter' }
 	| { name: 'config' }
 	| { name: 'history' }
 	| { name: 'history-detail'; sessionId: string }
@@ -246,6 +248,8 @@ export default function App() {
 			setView({ name: 'chartmaker' })
 		} else if (mod === 'webrecorder') {
 			setView({ name: 'webrecorder' })
+		} else if (mod === 'ai-chat-exporter') {
+			setView({ name: 'ai-chat-exporter' })
 		}
 	}, [])
 
@@ -597,6 +601,10 @@ export default function App() {
 				</main>
 			</div>
 		)
+	}
+
+	if (view.name === 'ai-chat-exporter') {
+		return <AiChatExporter onBack={handleGoHome} />
 	}
 
 	if (view.name === 'config') {

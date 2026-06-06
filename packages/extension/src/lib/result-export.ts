@@ -85,8 +85,8 @@ export function exportMarkdown({ text }: ExportOptions): void {
 
 // ─── HTML ────────────────────────────────────────────────
 
-export function markdownToHtml(md: string): string {
-	let html = md.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+export function markdownToHtml(markdown: string): string {
+	let html = markdown.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 	// ── Table parsing (MUST be before other transforms) ──
 	html = html.replace(
@@ -322,12 +322,22 @@ export async function exportPdf({ text, task }: ExportOptions): Promise<void> {
 			throw new Error('Iframe content not available')
 		}
 
+		// html2canvas 不支持 oklch() / lch() 等现代 CSS 颜色函数（Tailwind v4）。
+		const cssColorFnRe = /\b(oklch|oklab|lch|lab|color-mix)\([^)]*\)/gi
+
 		const canvas = await html2canvas(iframeDoc.body, {
 			scale: 2,
 			useCORS: true,
 			logging: false,
 			windowWidth: 794,
 			backgroundColor: '#ffffff',
+			onclone: (clonedDoc) => {
+				// 移除外链样式表，清理内联样式中残留的现代颜色函数
+				clonedDoc.querySelectorAll('link[rel="stylesheet"]').forEach((l: any) => l.remove())
+				clonedDoc.querySelectorAll('style').forEach((s: any) => {
+					s.textContent = s.textContent?.replace(cssColorFnRe, '#888888')
+				})
+			},
 		})
 
 		// Generate PDF from canvas
@@ -365,9 +375,9 @@ export async function exportPdf({ text, task }: ExportOptions): Promise<void> {
 
 const FENCED_START = '\x60\x60\x60'
 
-export function parseMarkdownToDocxChildren(md: string): Paragraph[] {
+export function parseMarkdownToDocxChildren(markdown: string): Paragraph[] {
 	const children: Paragraph[] = []
-	const lines = md.split('\n')
+	const lines = markdown.split('\n')
 	let i = 0
 
 	while (i < lines.length) {

@@ -239,6 +239,11 @@ async function handleWebRecorderMessage(
 				return true
 			}
 
+			case 'AI_CHAT_EXPORT': {
+				handleAiChatExport(sendResponse)
+				return true // async, keep channel open
+			}
+
 			default:
 				return false // not a webrecorder message
 		}
@@ -250,6 +255,151 @@ async function handleWebRecorderMessage(
 		})
 		return true
 	}
+}
+
+// ── AI Chat Exporter Port connections (for progress callbacks) ──
+const aiChatExportPorts = new Map<string, chrome.runtime.Port>()
+
+/**
+ * AI Chat Exporter — export current tab's AI conversation as Markdown
+ * Supports both legacy sendResponse mode and Port-based progress callbacks.
+ */
+async function handleAiChatExport(
+	sendResponseOrPort: ((response?: any) => void) | chrome.runtime.Port
+) {
+	// Determine mode: Port-based (has postMessage) vs legacy message-based
+	const isPort = typeof (sendResponseOrPort as any).postMessage === 'function'
+	const port = isPort ? (sendResponseOrPort as chrome.runtime.Port) : null
+	const sendResponse = isPort ? null : (sendResponseOrPort as (response?: any) => void)
+
+	/** Send progress through port or no-op for legacy mode */
+	const reportProgress = (step: string, progress: number, message: string) => {
+		if (port) {
+			port.postMessage({ type: 'export_progress', step, progress, message })
+		}
+	}
+
+	/** Send final result */
+	const sendResult = (result: any) => {
+		if (port) {
+			port.postMessage({ type: 'export_result', ...result })
+		} else if (sendResponse) {
+			sendResponse(result)
+		}
+	}
+
+	try {
+		const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+		if (!tab || !tab.id) {
+			sendResult({ success: false, error: '无法获取当前标签页' })
+			return
+		}
+
+		// Step 1: Inject all scripts as files (in dependency order)
+		//   sanitizer.js → markdown-generator.js → selectors.js
+		//   Each exposes APIs on window.__ACE__
+		reportProgress('injecting', 10, '正在注入转换脚本...')
+		await chrome.scripting.executeScript({
+			target: { tabId: tab.id },
+			files: [
+				'ai-chat-exporter/turndown.js',
+				'ai-chat-exporter/turndown-plugin-gfm.js',
+				'ai-chat-exporter/sanitizer.js',
+				'ai-chat-exporter/markdown-generator.js',
+				'ai-chat-exporter/selectors.js',
+			],
+		})
+
+		// Step 2a: DeepSeek API extraction (async, stores result on window.__ACE__.__apiData__)
+		//   executeScript with async func returns Promise that Chrome serializes unreliably.
+		//   So we store the API result on window, then read it in a separate sync call.
+		reportProgress('extracting', 25, '正在提取对话数据...')
+		await chrome.scripting.executeScript({
+			target: { tabId: tab.id },
+			func: async () => {
+				const ACE = (window as any).__ACE__
+				if (ACE?.deepseekApi) {
+					try {
+						const data = await ACE.deepseekApi.tryExtract()
+						if (data) {
+							ACE.__apiData__ = data
+							console.log('[ACE] Using API data:', data.conversations.length, 'conversations')
+						}
+					} catch (e: any) {
+						console.warn('[ACE] API extraction failed:', e.message)
+					}
+				}
+			},
+		})
+
+		// Step 2b: Extract data & generate Markdown (sync, reads __apiData__ or falls back to DOM)
+		const [result] = await chrome.scripting.executeScript({
+			target: { tabId: tab.id },
+			func: (url: string) => {
+				const ACE = (window as any).__ACE__
+				if (!ACE || !ACE.extractUnifiedData) {
+					throw new Error('注入脚本未加载成功，请刷新目标页面后重试')
+				}
+
+				// ── Read API result (stored by Step 2a) or fall back to DOM ──
+				const data = ACE.__apiData__ || ACE.extractUnifiedData(url)
+				if (!ACE.__apiData__) {
+					console.log('[ACE] Using DOM data:', data.conversations.length, 'conversations')
+				}
+				// Clean up stored reference
+				delete ACE.__apiData__
+
+				const markdown = ACE.markdownGenerator.generate(data)
+				const filename = ACE.sanitizeFilename(data.title || 'chat', 50, 'ai-chat')
+				return { markdown, filename, conversationCount: data.conversations.length, rawData: data }
+			},
+			args: [tab.url!],
+		})
+
+		if (!result || !result.result) {
+			sendResult({ success: false, error: '提取对话数据失败' })
+			return
+		}
+
+		const { markdown, filename, conversationCount, rawData } = result.result
+
+		// Step 3: Generate Markdown (progress is in-page, simulate here)
+		reportProgress('converting', 70, '正在生成 Markdown...')
+
+		// Step 4: Trigger download
+		reportProgress('downloading', 90, '正在下载文件...')
+
+		const blob = new Blob([markdown], { type: 'text/markdown' })
+		const fileSize = blob.size
+		const reader = new FileReader()
+		reader.onload = () => {
+			chrome.downloads.download({
+				url: reader.result as string,
+				filename: `${filename}.md`,
+				saveAs: false,
+			})
+		}
+		reader.readAsDataURL(blob)
+
+		sendResult({
+			success: true,
+			filename: `${filename}.md`,
+			conversationCount,
+			fileSize: formatFileSizeForExport(fileSize),
+			markdown,
+			rawData,
+		})
+	} catch (error: any) {
+		console.error('[AI Chat Export] Error:', error)
+		sendResult({ success: false, error: error?.message || String(error) })
+	}
+}
+
+/** Format file size for export result */
+function formatFileSizeForExport(bytes: number): string {
+	if (bytes < 1024) return `${bytes}B`
+	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`
+	return `${(bytes / (1024 * 1024)).toFixed(1)}MB`
 }
 
 export default defineBackground(() => {
@@ -279,8 +429,27 @@ export default defineBackground(() => {
 		chrome.storage.local.set({ PageAgentExtUserAuthToken: userAuthToken })
 	})
 
-	// WebRecorder port connection (sidepanel → background)
+	// WebRecorder + AI Chat Exporter port connections (sidepanel → background)
 	chrome.runtime.onConnect.addListener((port) => {
+		// AI Chat Exporter port
+		if (port.name === 'ai-chat-export') {
+			const portId = `${Date.now()}-${Math.random()}`
+			aiChatExportPorts.set(portId, port)
+
+			port.onMessage.addListener((message) => {
+				if (message.action === 'AI_CHAT_EXPORT') {
+					// Trigger export with Port-based progress callbacks
+					handleAiChatExport(port)
+				}
+			})
+
+			port.onDisconnect.addListener(() => {
+				aiChatExportPorts.delete(portId)
+			})
+			return
+		}
+
+		// WebRecorder sidepanel port
 		if (port.name !== 'sidepanel') return
 
 		sidepanelConnected = true

@@ -50,6 +50,7 @@ export default defineConfig({
 			'tabGroups',
 			'sidePanel',
 			'storage',
+			'unlimitedStorage',
 			'downloads',
 			'scripting',
 			'debugger',
@@ -86,6 +87,10 @@ export default defineConfig({
 			},
 			{
 				resources: ['webrecorder/*'],
+				matches: ['*://*/*'],
+			},
+			{
+				resources: ['ai-chat-exporter/*'],
 				matches: ['*://*/*'],
 			},
 		],

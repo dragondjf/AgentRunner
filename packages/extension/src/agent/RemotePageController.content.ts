@@ -13,23 +13,46 @@ function isContextInvalidatedError(error: unknown): boolean {
 }
 
 /**
+ * Check if the extension runtime context is still alive.
+ * chrome.runtime.id becomes undefined/null when the extension is reloaded.
+ */
+function isRuntimeAlive(): boolean {
+	return !!(chrome.runtime && chrome.runtime.id)
+}
+
+/**
  * Safely access chrome.* APIs. Returns undefined if extension context is invalidated.
+ * Handles both synchronous throws and async rejections from newer Chrome versions.
  */
 function safeStorageGet(keys: string | string[]): Promise<Record<string, any> | undefined> {
-	return chrome.storage.local.get(keys).catch((error) => {
-		if (isContextInvalidatedError(error)) return undefined
-		throw error
-	})
+	if (!isRuntimeAlive()) return Promise.resolve(undefined)
+
+	try {
+		return chrome.storage.local.get(keys).catch((error) => {
+			if (isContextInvalidatedError(error)) return undefined
+			throw error
+		})
+	} catch (error) {
+		// Catch synchronous throws (Chrome may throw instead of rejecting in some versions)
+		if (isContextInvalidatedError(error)) return Promise.resolve(undefined)
+		return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+	}
 }
 
 export function initPageController() {
+	// Bail early if extension context is already dead (stale content script after reload)
+	if (!isRuntimeAlive()) return
+
 	let pageController: PageController | null = null
 	let intervalID: number | null = null
 
-	const myTabIdPromise = chrome.runtime
-		.sendMessage({ type: 'PAGE_CONTROL', action: 'get_my_tab_id' })
+	const myTabIdPromise = (
+		isRuntimeAlive()
+			? chrome.runtime.sendMessage({ type: 'PAGE_CONTROL', action: 'get_my_tab_id' })
+			: Promise.resolve(null)
+	)
 		.then((response) => {
-			return (response as { tabId: number | null }).tabId
+			return (response as { tabId: number | null } | null)?.tabId ?? null
 		})
 		.catch((error) => {
 			if (!isContextInvalidatedError(error)) {

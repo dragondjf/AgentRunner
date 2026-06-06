@@ -1,8 +1,8 @@
-import { BarChart3, Globe, Sparkles, Video } from 'lucide-react'
+import { BarChart3, FileText, Globe, Sparkles, Video } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
-export type SubModule = 'page-analyzer' | 'chart-expert' | 'webrecorder'
+export type SubModule = 'page-analyzer' | 'chart-expert' | 'webrecorder' | 'ai-chat-exporter'
 
 interface HomeNavProps {
 	onSelect: (module: SubModule) => void
@@ -41,6 +41,14 @@ const modules: ModuleCard[] = [
 		description: '一键录制浏览器操作（截图+点击），支持 HAR 网络监控，导出 Markdown/Word/PDF',
 		colorClass: 'text-orange-600 dark:text-orange-400',
 		bgClass: 'hover:bg-orange-500/10 border-orange-500/20 hover:border-orange-500/40',
+	},
+	{
+		id: 'ai-chat-exporter',
+		icon: FileText,
+		title: 'AI对话导出',
+		description: '一键导出 DeepSeek/元宝/ChatGPT 等 AI 对话为 Markdown，保留代码、表格、思考过程',
+		colorClass: 'text-violet-600 dark:text-violet-400',
+		bgClass: 'hover:bg-violet-500/10 border-violet-500/20 hover:border-violet-500/40',
 	},
 ]
 
