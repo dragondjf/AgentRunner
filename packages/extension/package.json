@@ -50,7 +50,7 @@
         "remark-gfm": "^4.0.0",
         "docx": "^9.1.1",
         "html2canvas": "^1.4.1",
-        "jspdf": "^2.5.2"
+        "jspdf": "^4.2.1"
     },
     "peerDependencies": {
         "zod": "^3.25.0 || ^4.0.0"
